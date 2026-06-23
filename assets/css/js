@@ -1,0 +1,8 @@
+function toggleNotif(event){
+    event.stopPropagation(); // Stop the click from bubbling up to the document
+    let box = document.getElementById("notifBox");
+    box.style.display = (box.style.display === "block") ? "none" : "block";
+}
+
+// Update your HTML to pass the event:
+// <div class="icon" onclick="toggleNotif(event)">
