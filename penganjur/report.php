@@ -155,7 +155,7 @@ $idPenganjur = $_SESSION['IDPengguna'];
     </div>
     <div class="report-meta">
         <strong>Tarikh Cetakan:</strong> <?php echo date('d-m-Y'); ?><br>
-        <strong>Dicetak Oleh:</strong> <?php echo htmlspecialchars($_SESSION['nama'] ?? 'Penganjur'); ?>
+        <strong>Dicetak Oleh:</strong> <?php echo htmlspecialchars(isset($_SESSION['nama']) ? $_SESSION['nama'] : 'Penganjur'); ?>
     </div>
 </div>
 

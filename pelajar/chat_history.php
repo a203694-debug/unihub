@@ -2,6 +2,11 @@
 include '../config/db.php';
 session_start();
 
+if(!isset($_SESSION['IDPengguna'])){
+    header("Location: ../login.php");
+    exit();
+}
+
 $userId = $_SESSION['IDPengguna'];
 
 $result = $conn->query("

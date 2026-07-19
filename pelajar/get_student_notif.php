@@ -17,7 +17,7 @@ $sqlEsok = "
     SELECT p.IDProgram, p.NamaProgram, p.MasaProgram, p.Lokasi 
     FROM pendaftaran pd
     JOIN program p ON pd.IDProgram = p.IDProgram
-    WHERE pd.IDPelajar = '$idPelajar'
+    WHERE pd.IDPengguna = '$idPelajar'
     AND p.TarikhProgram = '$esok'
 ";
 
@@ -44,11 +44,10 @@ $sqlFeedback = "
     SELECT p.IDProgram, p.NamaProgram 
     FROM pendaftaran pd
     JOIN program p ON pd.IDProgram = p.IDProgram
-    WHERE pd.IDPelajar = '$idPelajar'
+    WHERE pd.IDPengguna = '$idPelajar'
     AND p.TarikhProgram <= '$hariIni'
-    AND p.IDProgram NOT IN (
-        SELECT IDProgram FROM maklum_balas WHERE IDPelajar = '$idPelajar'
-    )
+    AND pd.StatusKehadiran = 'Hadir'
+    AND (pd.Feedback IS NULL OR pd.Feedback = '')
 ";
 
 $queryFeedback = $conn->query($sqlFeedback);

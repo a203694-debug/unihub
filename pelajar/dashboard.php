@@ -33,7 +33,7 @@ $kategori_query = $conn->query("
 ");
 
 $kategori_data = $kategori_query->fetch_assoc();
-$minat_pelajar = $kategori_data['IDKategori'] ?? '';
+$minat_pelajar = isset($kategori_data['IDKategori']) ? $kategori_data['IDKategori'] : '';
 
 // TUKAR DI SINI: Tarik 3 program terbaru untuk slider
 $latestProgram = $conn->query("

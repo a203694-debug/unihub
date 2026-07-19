@@ -8,7 +8,7 @@ if(!isset($_SESSION['IDPengguna'])){
 
 $userId = $_SESSION['IDPengguna'];
 
-$message = strtolower(trim($_POST['message'] ?? ''));
+$message = strtolower(trim(isset($_POST['message']) ? $_POST['message'] : ''));
 
 if(empty($message)){
     exit("Sila masukkan mesej.");

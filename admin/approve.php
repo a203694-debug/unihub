@@ -1,5 +1,11 @@
 <?php
+session_start();
 include '../config/db.php';
+
+if(!isset($_SESSION['IDPengguna']) || $_SESSION['peranan'] != "Admin"){
+    header("Location: ../login.php");
+    exit();
+}
 
 $id = $_GET['id'];
 
@@ -20,10 +26,12 @@ $user = $data['IDPenganjur'];
 $msg = "✅ Program '$namaProgram' telah diluluskan oleh admin.";
 
 // INSERT NOTIFICATION
+$idNotif = uniqid("NTF");
 $conn->query("
-    INSERT INTO notifikasi (IDPengguna, Mesej, StatusBaca) 
-    VALUES ('$user', '$msg', 'Belum Baca')
+    INSERT INTO notifikasi (IDNotifikasi, IDPengguna, Mesej, StatusBaca, TarikhHantar) 
+    VALUES ('$idNotif', '$user', '$msg', 'Belum Baca', NOW())
 ");
 
 header("Location: dashboard.php");
+exit();
 ?>

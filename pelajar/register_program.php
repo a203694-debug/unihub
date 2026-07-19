@@ -37,7 +37,7 @@ $program = $conn->query("
 ")->fetch_assoc();
 
 /* SAFETY CHECK */
-$link = $program['PautanProgram'] ?? '';
+$link = isset($program['PautanProgram']) ? $program['PautanProgram'] : '';
 
 if(empty($link)){
     die("Link program tidak diset oleh penganjur.");

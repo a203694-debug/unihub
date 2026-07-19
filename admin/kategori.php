@@ -9,16 +9,31 @@ if(!isset($_SESSION['IDPengguna']) || $_SESSION['peranan'] != "Admin"){
 
 /* ADD CATEGORY */
 if(isset($_POST['tambah'])){
-    $nama = $_POST['nama'];
-    $conn->query("INSERT INTO kategori_program (NamaKategori) VALUES ('$nama')");
+    $nama = $conn->real_escape_string($_POST['nama']);
+    // IDKategori is varchar(25) with format KATxx — find next number
+    $result = $conn->query("SELECT IDKategori FROM kategori_program WHERE IDKategori LIKE 'KAT%' ORDER BY IDKategori DESC LIMIT 1");
+    $nextNum = 1;
+    if($result && $row = $result->fetch_assoc()){
+        $nextNum = intval(substr($row['IDKategori'], 3)) + 1;
+    }
+    $nextId = 'KAT' . str_pad($nextNum, 2, '0', STR_PAD_LEFT);
+    if(!$conn->query("INSERT INTO kategori_program (IDKategori, NamaKategori) VALUES ('$nextId', '$nama')")){
+        die("INSERT gagal: " . $conn->error);
+    }
     header("Location: kategori.php");
+    exit();
 }
 
 /* DELETE CATEGORY */
 if(isset($_GET['delete'])){
-    $id = $_GET['delete'];
-    $conn->query("DELETE FROM kategori_program WHERE IDKategori='$id'");
+    $id = $conn->real_escape_string($_GET['delete']);
+    // Remove foreign key references in program table first
+    $conn->query("UPDATE program SET IDKategori=NULL WHERE IDKategori='$id'");
+    if(!$conn->query("DELETE FROM kategori_program WHERE IDKategori='$id'")){
+        die("DELETE gagal: " . $conn->error);
+    }
     header("Location: kategori.php");
+    exit();
 }
 
 $data = $conn->query("SELECT * FROM kategori_program ORDER BY IDKategori DESC");

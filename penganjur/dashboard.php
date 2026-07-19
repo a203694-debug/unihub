@@ -56,12 +56,13 @@ if ($view == 'semua') {
         AND IDPenganjur='$idPenganjur'
     ")->fetch_assoc()['total'];
 
-    $totalPendaftaran = $conn->query("
+    $totalPendaftaranRow = $conn->query("
         SELECT COUNT(*) as total 
         FROM pendaftaran pd
         JOIN program p ON pd.IDProgram = p.IDProgram
         WHERE p.IDPenganjur='$idPenganjur'
-    ")->fetch_assoc()['total'] ?? 0;
+    ")->fetch_assoc();
+    $totalPendaftaran = isset($totalPendaftaranRow['total']) ? $totalPendaftaranRow['total'] : 0;
 
     $approvalRate = ($totalProgram > 0) 
         ? round(($activeProgram / $totalProgram) * 100)
@@ -76,7 +77,7 @@ if ($view == 'semua') {
     ")->fetch_assoc();
 
     $avgRating = $ratingQuery['purata'] ? round($ratingQuery['purata'], 1) : 0;
-    $totalRatingsCount = $ratingQuery['jumlah_rating'] ?? 0;
+    $totalRatingsCount = isset($ratingQuery['jumlah_rating']) ? $ratingQuery['jumlah_rating'] : 0;
 
     $programRatingsQuery = $conn->query("
         SELECT p.NamaProgram, AVG(pd.Rating) as purata_program
@@ -376,7 +377,8 @@ $program = $conn->query($sql);
                         ];
                     }
                     usort($topRated, function($a, $b) {
-                        return $b['rating'] <=> $a['rating'];
+                        if ($b['rating'] == $a['rating']) return 0;
+                        return ($b['rating'] > $a['rating']) ? 1 : -1;
                     });
 
                     if (count($topRated) > 0) {
@@ -432,7 +434,7 @@ $program = $conn->query($sql);
                     while($row = $program->fetch_assoc()) { ?>
                     <tr>
                         <td><strong><?php echo $row['NamaProgram']; ?></strong></td>
-                        <td><span style="background:#f1f5f9; padding:4px 8px; border-radius:4px; font-size:12px; color:#475569;"><?php echo $row['NamaKategori'] ?? 'Tiada'; ?></span></td>
+                        <td><span style="background:#f1f5f9; padding:4px 8px; border-radius:4px; font-size:12px; color:#475569;"><?php echo isset($row['NamaKategori']) ? $row['NamaKategori'] : 'Tiada'; ?></span></td>
                         <td><?php echo $row['TarikhProgram']; ?></td>
                         <td><?php echo $row['Lokasi']; ?></td>
                         <td>

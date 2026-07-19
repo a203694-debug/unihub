@@ -332,7 +332,7 @@ $already = ($check && $check->num_rows > 0);
                 <i class='bx bx-category'></i>
                 <div class="info-details">
                     <label>Kategori</label>
-                    <span><?php echo htmlspecialchars($data['NamaKategori'] ?? 'Umum'); ?></span>
+                    <span><?php echo htmlspecialchars(isset($data['NamaKategori']) ? $data['NamaKategori'] : 'Umum'); ?></span>
                 </div>
             </div>
         </div>
@@ -353,7 +353,7 @@ $already = ($check && $check->num_rows > 0);
             <div class="btn-group">
                 <?php if(!$already){ ?>
 
-                    <a href="register_program.php?id=<?= $id ?>" class="btn btn-primary" onclick="return registerAndOpen(<?php echo htmlspecialchars(json_encode($data['PautanProgram'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>)">
+                    <a href="register_program.php?id=<?= $id ?>" class="btn btn-primary" onclick="return registerAndOpen(<?php echo htmlspecialchars(json_encode(isset($data['PautanProgram']) ? $data['PautanProgram'] : ''), ENT_QUOTES, 'UTF-8'); ?>)">
                         <i class='bx bx-check-shield'></i> Sahkan & Daftar Program
                     </a>
 
