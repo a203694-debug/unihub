@@ -26,209 +26,241 @@ $data = $conn->query("SELECT * FROM kategori_program ORDER BY IDKategori DESC");
 function getIcon($name){
     $name = strtolower($name);
 
-    if(strpos($name,'sukan') !== false) return "🏀";
     if(strpos($name,'akademik') !== false) return "📚";
-    if(strpos($name,'kesenian') !== false) return "🎨";
-    if(strpos($name,'teknologi') !== false) return "💻";
-    if(strpos($name,'sukarelawan') !== false) return "🤝";
+    if(strpos($name,'sukan') !== false) return "⚽";
+    if(strpos($name,'seminar') !== false) return "📢";
+    if(strpos($name,'umum') !== false) return "🌐";
+    if(strpos($name,'kebudayaan') !== false || strpos($name,'kesenian') !== false || strpos($name,'seni') !== false) return "🎭";
+    if(strpos($name,'teknologi') !== false || strpos($name,'inovasi') !== false) return "💻";
+    if(strpos($name,'sukarelawan') !== false || strpos($name,'komuniti') !== false) return "🤝";
+    if(strpos($name,'kerjaya') !== false) return "💼";
+    if(strpos($name,'keagamaan') !== false || strpos($name,'kerohanian') !== false) return "🕌";
 
     return "📂";
 }
 ?>
 
 <!DOCTYPE html>
-<html>
+<html lang="ms">
 <head>
-<title>Urus Kategori</title>
+<meta charset="UTF-8">
+<title>Urus Kategori | UniHub</title>
 
 <style>
-*{
-    margin:0;
-    padding:0;
-    box-sizing:border-box;
-    font-family:'Segoe UI', sans-serif;
+/* FONT ASAS ADALAH SEGOE UI */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
 }
 
-body{
-    display:flex;
-    background:#f8fafc;
+body {
+    display: flex;
+    background: #f4f6f9;
+    color: #333333;
 }
 
-/* SIDEBAR */
-.sidebar{
-    width:250px;
-    height:100vh;
-    background:linear-gradient(180deg,#0f172a,#1e293b);
-    color:white;
-    padding:25px;
-    position:fixed;
+/* SIDEBAR REKAAN PREMIUM */
+.sidebar {
+    width: 260px;
+    height: 100vh;
+    background: #10224d;
+    color: white;
+    padding: 30px 20px;
+    position: fixed;
+    box-shadow: 4px 0 10px rgba(0,0,0,0.05);
 }
 
-.logo{
-    font-size:24px;
-    font-weight:bold;
-    margin-bottom:40px;
+/* LOGO DI SINI SAHAJA MENGGUNAKAN TIMES NEW ROMAN */
+.logo {
+    font-family: 'Times New Roman', Times, serif !important;
+    font-size: 26px;
+    font-weight: bold;
+    margin-bottom: 40px;
+    letter-spacing: 0.5px;
 }
 
-.menu a{
-    display:block;
-    padding:14px 18px;
-    color:#cbd5e1;
-    text-decoration:none;
-    border-radius:12px;
-    margin-bottom:12px;
-    transition:0.3s;
+.menu a {
+    display: block;
+    padding: 12px 18px;
+    color: #cbd5e1;
+    text-decoration: none;
+    border-radius: 8px;
+    margin-bottom: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    transition: all 0.2s;
 }
 
 .menu a:hover,
-.menu a.active{
-    background:#6366f1;
-    color:white;
+.menu a.active {
+    background: #ffffff;
+    color: #10224d;
 }
 
-.logout{
-    position:absolute;
-    bottom:30px;
-    width:80%;
-    background:#ef4444;
-    text-align:center;
-    padding:12px;
-    border-radius:12px;
-    color:white;
-    text-decoration:none;
+.logout {
+    position: absolute;
+    bottom: 30px;
+    left: 20px;
+    width: calc(100% - 40px);
+    background: #ef4444;
+    text-align: center;
+    padding: 12px;
+    border-radius: 8px;
+    color: white;
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: bold;
+    transition: background 0.2s;
+}
+.logout:hover { background: #dc2626; }
+
+/* MAIN AREA */
+.main {
+    margin-left: 260px;
+    width: calc(100% - 260px);
+    padding: 40px;
 }
 
-/* MAIN */
-.main{
-    margin-left:250px;
-    width:calc(100% - 250px);
-    padding:40px;
+/* TAJUK UTAMA DI SINI SAHAJA MENGGUNAKAN TIMES NEW ROMAN */
+.header {
+    margin-bottom: 35px;
 }
 
-/* HEADER */
-.header{
-    margin-bottom:30px;
+.header h2 {
+    color: #10224d;
+    font-family: 'Times New Roman', Times, serif !important;
+    font-size: 34px;
+    font-weight: 700;
 }
 
-.header h2{
-    font-size:30px;
-    color:#1e293b;
+.header p {
+    color: #64748b;
+    font-size: 14px;
+    margin-top: 4px;
 }
 
-.header p{
-    color:#64748b;
-    margin-top:8px;
+/* KOTAK BORANG INPUT TAMBAH KATEGORI */
+.form-box {
+    background: white;
+    padding: 20px;
+    border-radius: 12px;
+    display: flex;
+    gap: 12px;
+    margin-bottom: 35px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.03);
+    border: 1px solid #e2e8f0;
 }
 
-/* FORM */
-.form-box{
-    background:white;
-    padding:18px;
-    border-radius:18px;
-    display:flex;
-    gap:12px;
-    margin-bottom:30px;
-    box-shadow:0 8px 20px rgba(0,0,0,0.05);
+.form-box input {
+    flex: 1;
+    padding: 12px 16px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 14px;
+    color: #333333;
+    transition: border-color 0.2s;
 }
 
-.form-box input{
-    flex:1;
-    padding:14px;
-    border:1px solid #ddd;
-    border-radius:12px;
-    font-size:14px;
+.form-box input:focus {
+    outline: none;
+    border-color: #10224d;
 }
 
-.btn{
-    background:#3b82f6;
-    color:white;
-    border:none;
-    padding:14px 18px;
-    border-radius:12px;
-    cursor:pointer;
-    font-weight:600;
+.btn {
+    background: #10224d;
+    color: white;
+    border: none;
+    padding: 12px 24px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 14px;
+    transition: background 0.2s;
 }
 
-/* GRID */
-.grid{
-    display:grid;
-    grid-template-columns:repeat(auto-fit,minmax(230px,1fr));
-    gap:25px;
+.btn:hover { background: #1a357a; }
+
+/* KAD GRID KATEGORI */
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 20px;
 }
 
-/* CARD */
-.card{
-    background:white;
-    border-radius:20px;
-    padding:30px 20px;
-    text-align:center;
-    box-shadow:0 8px 20px rgba(0,0,0,0.05);
-    min-height:240px;
-
-    display:flex;
-    flex-direction:column;
-    justify-content:center;
-    align-items:center;
-
-    transition:0.3s;
+.card {
+    background: white;
+    border-radius: 12px;
+    padding: 30px 20px;
+    text-align: center;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.03);
+    border: 1px solid #e2e8f0;
+    min-height: 220px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+    transition: transform 0.2s;
 }
 
-.card:hover{
-    transform:translateY(-6px);
+.card:hover { transform: translateY(-4px); }
+
+.icon {
+    width: 70px;
+    height: 70px;
+    border-radius: 50%;
+    background: #f1f5f9;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 32px;
+    margin-bottom: 12px;
 }
 
-.icon{
-    width:75px;
-    height:75px;
-    border-radius:18px;
-    background:#eef2ff;
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    font-size:38px;
-    margin-bottom:18px;
+.card h4 {
+    font-size: 16px;
+    color: #10224d;
+    font-weight: 700;
+    margin-bottom: 15px;
 }
 
-.card h4{
-    font-size:18px;
-    color:#0f172a;
-    margin-bottom:18px;
+/* BUTANG PADAM */
+.delete-btn {
+    background: #ffffff;
+    color: #ef4444;
+    border: 1px solid #fecaca;
+    padding: 8px 16px;
+    border-radius: 6px;
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 700;
+    width: 100%;
+    display: inline-block;
+    transition: all 0.2s;
 }
 
-/* DELETE */
-.delete-btn{
-    background:#ef4444;
-    color:white;
-    padding:10px 18px;
-    border-radius:12px;
-    text-decoration:none;
-    font-size:14px;
-    font-weight:600;
-    transition:0.3s;
-}
-
-.delete-btn:hover{
-    background:#dc2626;
+.delete-btn:hover {
+    background: #ef4444;
+    color: #ffffff;
 }
 </style>
 </head>
 
 <body>
 
-<!-- SIDEBAR -->
 <div class="sidebar">
     <div class="logo">🎓 UniHub</div>
 
     <div class="menu">
-        <a href="dashboard.php" >Urus Program</a>
-    <a href="pengguna.php">Urus Pengguna</a>
-    <a href="kategori.php" class="active">Urus Kategori</a>
+        <a href="dashboard.php">Urus Program</a>
+        <a href="pengguna.php">Urus Pengguna</a>
+        <a href="kategori.php" class="active">Urus Kategori</a>
     </div>
 
-    <a href="../logout.php" class="logout"> Log Keluar</a>
+    <a href="../logout.php" class="logout">Log Keluar</a>
 </div>
 
-<!-- MAIN -->
 <div class="main">
 
     <div class="header">
@@ -236,13 +268,11 @@ body{
         <p>Urus kategori untuk memudahkan carian pelajar</p>
     </div>
 
-    <!-- ADD CATEGORY -->
     <form method="POST" class="form-box">
         <input type="text" name="nama" placeholder="Tambah kategori baru..." required>
         <button class="btn" name="tambah">+ Tambah</button>
     </form>
 
-    <!-- CATEGORY GRID -->
     <div class="grid">
 
         <?php while($row = $data->fetch_assoc()) { ?>
@@ -252,7 +282,7 @@ body{
                 <?php echo getIcon($row['NamaKategori']); ?>
             </div>
 
-            <h4><?php echo $row['NamaKategori']; ?></h4>
+            <h4><?php echo htmlspecialchars($row['NamaKategori']); ?></h4>
 
             <a class="delete-btn"
                href="?delete=<?php echo $row['IDKategori']; ?>"

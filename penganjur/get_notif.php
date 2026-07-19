@@ -4,9 +4,11 @@ session_start();
 
 $idPenganjur = $_SESSION['IDPengguna'];
 
+// 🔥 Ditambah syarat: AND StatusPapar='Papar'
 $result = $conn->query("
     SELECT * FROM notifikasi 
     WHERE IDPengguna='$idPenganjur' 
+    AND StatusPapar='Papar'
     ORDER BY TarikhHantar DESC LIMIT 5
 ");
 
@@ -17,3 +19,4 @@ while($row = $result->fetch_assoc()){
 }
 
 echo json_encode($data);
+?>

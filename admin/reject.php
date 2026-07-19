@@ -5,7 +5,10 @@ $id = $_GET['id'];
 
 if(isset($_POST['submit'])){
 
-    $sebab = trim($_POST['sebab']);
+    $sebab_select = isset($_POST['sebab_select']) ? trim($_POST['sebab_select']) : '';
+    $sebab_custom = isset($_POST['sebab_custom']) ? trim($_POST['sebab_custom']) : '';
+
+    $sebab = ($sebab_select === 'Lain-lain') ? $sebab_custom : $sebab_select;
 
     if(empty($sebab)){
         echo "<script>alert('Sebab wajib isi');</script>";
@@ -53,117 +56,158 @@ if(isset($_POST['submit'])){
 ?>
 
 <!DOCTYPE html>
-<html>
+<html lang="ms">
 <head>
-<title>Tolak Program</title>
+<meta charset="UTF-8">
+<title>Tolak Program | UniHub</title>
 
 <style>
-*{
-    margin:0;
-    padding:0;
-    box-sizing:border-box;
-    font-family:'Segoe UI', sans-serif;
+/* SELARASKAN FONT ASAS SANS-SERIF UNTUK ELEMEN BIASA */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
 }
 
-body{
-    background:#f8fafc;
-    display:flex;
-    justify-content:center;
-    align-items:center;
-    min-height:100vh;
+body {
+    background: #f4f6f9;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    padding: 20px;
+    color: #333333;
 }
 
-.container{
-    width:500px;
-    background:white;
-    padding:35px;
-    border-radius:20px;
-    box-shadow:0 12px 25px rgba(0,0,0,0.08);
+/* CONTAINER KAD BORANG */
+.container {
+    width: 100%;
+    max-width: 500px;
+    background: white;
+    padding: 40px;
+    border-radius: 16px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.04);
+    border: 1px solid #e2e8f0;
 }
 
-.icon{
-    width:70px;
-    height:70px;
-    margin:auto;
-    border-radius:20px;
-    background:#fee2e2;
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    font-size:34px;
-    margin-bottom:20px;
+/* LENCANA IKON ATAS */
+.icon {
+    width: 65px;
+    height: 65px;
+    margin: 0 auto 20px auto;
+    border-radius: 50%;
+    background: #fee2e2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 28px;
 }
 
-h2{
-    text-align:center;
-    color:#1e293b;
-    margin-bottom:10px;
+/* TAJUK MENGGUNAKAN TIMES NEW ROMAN JALUR SERIF ELEGAN */
+h2 {
+    text-align: center;
+    color: #10224d;
+    font-family: 'Times New Roman', Times, serif !important;
+    font-size: 28px;
+    font-weight: 700;
+    margin-bottom: 6px;
 }
 
-p{
-    text-align:center;
-    color:#64748b;
-    margin-bottom:25px;
+p {
+    text-align: center;
+    color: #64748b;
+    font-size: 14px;
+    margin-bottom: 30px;
 }
 
-label{
-    display:block;
-    margin-bottom:10px;
-    font-weight:600;
-    color:#334155;
+label {
+    display: block;
+    margin-bottom: 8px;
+    font-weight: 600;
+    color: #475569;
+    font-size: 14px;
 }
 
-textarea{
-    width:100%;
-    height:130px;
-    padding:14px;
-    border:1px solid #cbd5e1;
-    border-radius:14px;
-    resize:none;
-    font-size:14px;
+/* REKAAN ELEMEN DROPDOWN PILIHAN */
+select {
+    width: 100%;
+    padding: 12px 16px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 14px;
+    background-color: white;
+    color: #333333;
+    cursor: pointer;
+    margin-bottom: 15px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
 }
 
-textarea:focus{
-    outline:none;
-    border-color:#ef4444;
+select:focus {
+    border-color: #ef4444;
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.1);
 }
 
-.actions{
-    display:flex;
-    gap:12px;
-    margin-top:20px;
+/* REKAAN KOTAK TEKS NYATAKAN SEBAB */
+textarea {
+    width: 100%;
+    height: 120px;
+    padding: 12px 16px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    resize: none;
+    font-size: 14px;
+    color: #333333;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
 }
 
-.btn{
-    flex:1;
-    padding:14px;
-    border:none;
-    border-radius:14px;
-    font-weight:600;
-    cursor:pointer;
-    font-size:15px;
-    transition:0.3s;
+textarea:focus {
+    border-color: #ef4444;
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.1);
 }
 
-.cancel{
-    background:#e2e8f0;
-    color:#334155;
-    text-decoration:none;
-    text-align:center;
-    line-height:18px;
+/* STRUKTUR BUTANG SEJAJAR */
+.actions {
+    display: flex;
+    gap: 12px;
+    margin-top: 25px;
 }
 
-.reject{
-    background:#ef4444;
-    color:white;
+.btn {
+    flex: 1;
+    padding: 12px;
+    border: none;
+    border-radius: 8px;
+    font-weight: 700;
+    cursor: pointer;
+    font-size: 14px;
+    text-align: center;
+    transition: background 0.2s, opacity 0.2s;
 }
 
-.reject:hover{
-    background:#dc2626;
+.cancel {
+    background: #ffffff;
+    color: #475569;
+    border: 1px solid #cbd5e1;
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
 }
 
-.cancel:hover{
-    background:#cbd5e1;
+.cancel:hover {
+    background: #f8fafc;
+}
+
+.reject {
+    background: #ef4444;
+    color: white;
+}
+
+.reject:hover {
+    background: #dc2626;
 }
 </style>
 </head>
@@ -179,8 +223,21 @@ textarea:focus{
 
     <form method="POST">
 
-        <label>Sebab Penolakan</label>
-        <textarea name="sebab" required placeholder="Contoh: Maklumat program tidak lengkap..."></textarea>
+        <label for="sebab_select">Sebab Penolakan</label>
+        <select name="sebab_select" id="sebab_select" required onchange="toggleCustomInput(this.value)">
+            <option value="" disabled selected>-- Pilih Sebab Penolakan --</option>
+            <option value="Maklumat Tidak Lengkap / Tak Cukup">Maklumat Tidak Lengkap / Tak Cukup</option>
+            <option value="Kandungan Tidak Sesuai">Kandungan Tidak Sesuai / Tak Appropriate</option>
+            <option value="Bertentangan dengan Polisi Universiti">Bertentangan dengan Polisi Universiti</option>
+            <option value="Pertindihan Tarikh atau Lokasi">Pertindihan Tarikh atau Lokasi</option>
+            <option value="Tiada Kebenaran / Dokumen Sokongan">Tiada Kebenaran / Dokumen Sokongan</option>
+            <option value="Lain-lain">Lain-lain (Sila Nyatakan...)</option>
+        </select>
+
+        <div id="custom_sebab_container" style="display: none; margin-top: 15px; margin-bottom: 15px;">
+            <label for="sebab_custom">Sila Nyatakan Sebab</label>
+            <textarea name="sebab_custom" id="sebab_custom" placeholder="Sila taip sebab penolakan di sini..."></textarea>
+        </div>
 
         <div class="actions">
             <a href="dashboard.php" class="btn cancel">Batal</a>
@@ -190,6 +247,21 @@ textarea:focus{
         </div>
 
     </form>
+
+    <script>
+    function toggleCustomInput(value) {
+        const container = document.getElementById('custom_sebab_container');
+        const textarea = document.getElementById('sebab_custom');
+        if (value === 'Lain-lain') {
+            container.style.display = 'block';
+            textarea.setAttribute('required', 'required');
+            textarea.focus();
+        } else {
+            container.style.display = 'none';
+            textarea.removeAttribute('required');
+        }
+    }
+    </script>
 
 </div>
 

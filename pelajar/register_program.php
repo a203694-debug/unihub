@@ -12,8 +12,7 @@ $idProgram = $_GET['id'];
 
 /* CHECK DUPLICATE */
 $check = $conn->query("
-    SELECT *
-    FROM pendaftaran
+    SELECT * FROM pendaftaran
     WHERE IDPengguna='$userId'
     AND IDProgram='$idProgram'
 ");
@@ -24,17 +23,9 @@ if($check->num_rows == 0){
 
     $conn->query("
         INSERT INTO pendaftaran
-        (
-            IDPendaftaran,
-            IDPengguna,
-            IDProgram
-        )
+        (IDPendaftaran, IDPengguna, IDProgram)
         VALUES
-        (
-            '$idPendaftaran',
-            '$userId',
-            '$idProgram'
-        )
+        ('$idPendaftaran', '$userId', '$idProgram')
     ");
 }
 
@@ -43,11 +34,21 @@ $program = $conn->query("
     SELECT PautanProgram
     FROM program
     WHERE IDProgram='$idProgram'
-");
+")->fetch_assoc();
 
-$data = $program->fetch_assoc();
+/* SAFETY CHECK */
+$link = $program['PautanProgram'] ?? '';
 
-/* REDIRECT TO GOOGLE FORM */
-header("Location: ".$data['PautanProgram']);
+if(empty($link)){
+    die("Link program tidak diset oleh penganjur.");
+}
+
+/* =================================================================
+   ✨ DI SINI PERUBAHANNYA (LOGIK SISTEM KEKAL, TUKAR METHOD REDIRECT)
+   =================================================================
+   1. Pautan program telah pun dibuka di tab baharu oleh JavaScript di program_detail.php.
+   2. Halaman ini hanya perlu melakukan pendaftaran di database dan terus redirect ke dashboard.php.
+*/
+header("Location: dashboard.php");
 exit();
 ?>

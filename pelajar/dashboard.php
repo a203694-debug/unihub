@@ -14,468 +14,803 @@ $savedCount = $conn->query("
     WHERE IDPengguna='{$_SESSION['IDPengguna']}'
 ")->fetch_assoc()['total'];
 
+// Gantikan kod $registerCount asal dengan yang ini:
 $registerCount = $conn->query("
     SELECT COUNT(*) as total
-    FROM pendaftaran
-    WHERE IDPengguna='{$_SESSION['IDPengguna']}'
+    FROM pendaftaran d
+    JOIN program p ON d.IDProgram = p.IDProgram
+    WHERE d.IDPengguna='{$_SESSION['IDPengguna']}'
 ")->fetch_assoc()['total'];
 
 // Dapatkan IDKategori rawak sebagai "Simulasi Minat" student untuk demo rekomendasi
-$kategori_query = $conn->query("SELECT IDKategori FROM program WHERE StatusProgram='Aktif' ORDER BY RAND() LIMIT 1");
-$kategori_data = $kategori_query->fetch_assoc();
-$minat_pelajar = $kategori_data['IDKategori'] ?? '';
-$latestProgram = $conn->query("
-SELECT *
-FROM program
-WHERE StatusProgram='Aktif'
-ORDER BY TarikhCipta DESC
-LIMIT 1
+$kategori_query = $conn->query("
+    SELECT IDKategori
+    FROM program
+    WHERE StatusProgram='Aktif'
+    AND TarikhProgram >= CURDATE()
+    ORDER BY RAND()
+    LIMIT 1
 ");
 
-$latest = $latestProgram->fetch_assoc();
+$kategori_data = $kategori_query->fetch_assoc();
+$minat_pelajar = $kategori_data['IDKategori'] ?? '';
+
+// TUKAR DI SINI: Tarik 3 program terbaru untuk slider
+$latestProgram = $conn->query("
+    SELECT *
+    FROM program
+    WHERE StatusProgram='Aktif'
+    AND TarikhProgram >= CURDATE()
+    ORDER BY IDProgram DESC
+    LIMIT 3
+");
+
+// LOGIK NOTIFIKASI & PERINGATAN PELAJAR
+$id_pelajar = $_SESSION['IDPengguna']; 
+$notifications = [];
+
+// 1. Program Reminder (Tomorrow)
+$esok = date('Y-m-d', strtotime('+1 day'));
+$queryEsok = $conn->query("
+    SELECT p.IDProgram, p.NamaProgram, p.MasaProgram, p.Lokasi 
+    FROM pendaftaran pd
+    JOIN program p ON pd.IDProgram = p.IDProgram
+    WHERE pd.IDPengguna = '$id_pelajar'
+    AND p.TarikhProgram = '$esok'
+");
+if ($queryEsok) {
+    while ($row = $queryEsok->fetch_assoc()) {
+        $notifications[] = [
+            'icon' => '📅',
+            'message' => "Peringatan: Program <strong>" . htmlspecialchars($row['NamaProgram']) . "</strong> esok!",
+            'subtext' => "📍 " . htmlspecialchars($row['Lokasi']) . " | ⏰ " . date('h:i A', strtotime($row['MasaProgram'])),
+            'link' => "program_detail.php?id=" . $row['IDProgram']
+        ];
+    }
+}
+
+// 2. Attendance/Feedback Reminder (Past/Today programs)
+$hariIni = date('Y-m-d');
+$queryFeedback = $conn->query("
+    SELECT pd.IDPendaftaran, p.NamaProgram 
+    FROM pendaftaran pd
+    JOIN program p ON pd.IDProgram = p.IDProgram
+    WHERE pd.IDPengguna = '$id_pelajar'
+    AND pd.StatusKehadiran = 'Belum Isi'
+    AND p.TarikhProgram <= '$hariIni'
+");
+if ($queryFeedback) {
+    while ($row = $queryFeedback->fetch_assoc()) {
+        $notifications[] = [
+            'icon' => '⭐',
+            'message' => "Sila Isi Kehadiran & Maklum Balas untuk <strong>" . htmlspecialchars($row['NamaProgram']) . "</strong>.",
+            'subtext' => "Klik di sini untuk mendaftar kehadiran.",
+            'link' => "attendance.php?id=" . $row['IDPendaftaran']
+        ];
+    }
+}
+
+// 3. Database Notifications
+$queryNotif = $conn->query("
+    SELECT * FROM notifikasi 
+    WHERE IDPengguna = '$id_pelajar' 
+    AND StatusPapar != 'Sorok'
+    ORDER BY TarikhHantar DESC 
+    LIMIT 5
+");
+if ($queryNotif) {
+    while ($row = $queryNotif->fetch_assoc()) {
+        $notifications[] = [
+            'icon' => '📢',
+            'message' => htmlspecialchars($row['Mesej']),
+            'subtext' => date('d/m/Y h:i A', strtotime($row['TarikhHantar'])),
+            'link' => "read_notif.php?id=" . $row['IDNotifikasi'],
+            'unread' => ($row['StatusBaca'] == 'Belum Baca')
+        ];
+    }
+}
+
+$total_notif = count($notifications);
 ?>
 
 <!DOCTYPE html>
 <html lang="ms">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>UniHub Student Dashboard</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UniHub - Dashboard Pelajar</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <link href='https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css' rel='stylesheet'>
 
-<style>
-/* MODERN BASE STYLING */
-body {
-    font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
-    margin: 0;
-    background: #f8fafc;
-    color: #1e293b;
-}
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
 
-/* NAVBAR WITH MODERN DARK BLUE GRADIENT & SEMI-TRANSPARENT */
-.navbar {
-    background: linear-gradient(90deg, #1e3a8a, #2563eb);
-    color: white;
-    padding: 16px 40px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    position: sticky;
-    top: 0;
-    z-index: 100;
-    box-shadow: 0 4px 20px rgba(30, 58, 138, 0.15);
-}
+        body {
+            margin: 0;
+            background: #f8fafc;
+            color: #0f172a;
+        }
 
-.brand {
-    font-size: 22px;
-    font-weight: 700; /* Ditingkatkan sedikit rupa premium tapi tak terlalu tebal */
-    letter-spacing: -0.5px;
-}
+        /* NAVBAR PREMIUM GRADIENT */
+        .navbar {
+            background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+            color: white;
+            padding: 16px 40px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: 0 4px 20px rgba(15, 23, 42, 0.08);
+        }
 
-.nav-right {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    position: relative;
-}
+        .brand {
+            font-family: 'Playfair Display', serif;
+            font-size: 24px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+        }
 
-.icon {
-    cursor: pointer;
-    font-size: 18px;
-    background: rgba(255, 255, 255, 0.15);
-    width: 38px;
-    height: 38px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 50%;
-    transition: all 0.2s ease;
-}
+        .nav-right {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            position: relative;
+        }
 
-.icon:hover {
-    background: rgba(255, 255, 255, 0.25);
-    transform: scale(1.05);
-}
+        .icon {
+            cursor: pointer;
+            font-size: 18px;
+            background: rgba(255, 255, 255, 0.1);
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            transition: all 0.2s ease;
+            position: relative;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
 
-.user-box {
-    background: rgba(255, 255, 255, 0.12);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    padding: 8px 16px;
-    border-radius: 30px;
-    font-size: 13px;
-    font-weight: 500; /* Dikurangkan ketebalan */
-}
+        .icon:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: scale(1.05);
+        }
 
-.logout {
-    background: #ef4444;
-    padding: 8px 16px;
-    border-radius: 10px;
-    color: white;
-    text-decoration: none;
-    font-size: 13px;
-    font-weight: 600;
-    transition: all 0.2s ease;
-}
+        .notif-badge {
+            position: absolute;
+            top: -2px;
+            right: -2px;
+            background: #ef4444;
+            color: white;
+            font-size: 10px;
+            font-weight: 700;
+            min-width: 18px;
+            height: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            border: 2px solid #1e3a8a;
+        }
 
-.logout:hover {
-    background: #dc2626;
-    transform: translateY(-1px);
-}
+        .user-box {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            padding: 8px 16px;
+            border-radius: 30px;
+            font-size: 13px;
+            font-weight: 600;
+            color: #f1f5f9;
+        }
 
-/* FLOATING NOTIFICATION BOX */
-.notif-box {
-    display: none;
-    position: absolute;
-    right: 0;
-    top: 55px;
-    width: 320px;
-    background: white;
-    border-radius: 16px;
-    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.15);
-    border: 1px solid #e2e8f0;
-    overflow: hidden;
-    z-index: 1000;
-    animation: fadeIn 0.2s ease-out;
-}
+        .nav-btn {
+            padding: 8px 14px;
+            border-radius: 10px;
+            color: white;
+            text-decoration: none;
+            font-size: 13px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s;
+        }
 
-@keyframes fadeIn {
-    from { opacity: 0; transform: translateY(-10px); }
-    to { opacity: 1; transform: translateY(0); }
-}
+        .nav-btn.saved { background: #10b981; }
+        .nav-btn.saved:hover { background: #059669; }
+        .nav-btn.registered { background: #2563eb; }
+        .nav-btn.registered:hover { background: #1d4ed8; }
 
-.notif-header {
-    padding: 16px;
-    font-weight: 600; /* Dikurangkan ketebalan */
-    background: #f8fafc;
-    border-bottom: 1px solid #edf2f7;
-    color: #0f172a;
-    font-size: 14px;
-}
+        .logout {
+            background: #ef4444;
+            padding: 8px 16px;
+            border-radius: 10px;
+            color: white;
+            text-decoration: none;
+            font-size: 13px;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
 
-.notif-item {
-    padding: 14px 16px;
-    font-size: 13px;
-    color: #475569;
-    border-bottom: 1px solid #f1f5f9;
-    transition: background 0.2s;
-    line-height: 1.5;
-}
+        .logout:hover {
+            background: #dc2626;
+            transform: translateY(-1px);
+        }
 
-.notif-item:hover {
-    background: #f1f5f9;
-}
+        /* FLOATING NOTIFICATION BOX */
+        .notif-box {
+            display: none;
+            position: absolute;
+            right: 0;
+            top: 55px;
+            width: 340px;
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 10px 30px rgba(15, 23, 42, 0.15);
+            border: 1px solid #e2e8f0;
+            overflow: hidden;
+            z-index: 1000;
+            animation: fadeIn 0.2s ease-out;
+        }
 
-/* CONTAINER */
-.container {
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: 40px 20px;
-}
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
 
-h2 {
-    font-size: 24px;
-    font-weight: 700; /* Sederhana tebal, nampak clean */
-    color: #0f172a;
-    letter-spacing: -0.5px;
-    margin-bottom: 24px;
-}
+        .notif-header {
+            padding: 16px;
+            font-weight: 600;
+            background: #f8fafc;
+            border-bottom: 1px solid #edf2f7;
+            color: #0f172a;
+            font-size: 14px;
+        }
 
-/* SEARCH & FILTER LAYOUT */
-.search-container {
-    display: flex;
-    gap: 14px;
-    margin-bottom: 32px;
-}
+        .notif-item {
+            padding: 14px 16px;
+            font-size: 13px;
+            color: #475569;
+            border-bottom: 1px solid #f1f5f9;
+            transition: background 0.2s;
+            line-height: 1.5;
+        }
 
-#kategoriFilter{
-    padding:14px;
-    border-radius:12px;
-    border:1px solid #cbd5e1;
-    background:white;
-    min-width:180px;
-}
+        .notif-item:hover { background: #f1f5f9; }
+        .notif-item-link { text-decoration: none; color: inherit; display: block; }
 
-.search-box {
-    flex: 1;
-}
+        /* MAIN CONTAINER */
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 40px 20px;
+        }
 
-.search-box input {
-    width: 100%;
-    padding: 14px 20px;
-    border-radius: 12px;
-    border: 1px solid #cbd5e1;
-    background: white;
-    font-size: 14px;
-    color: #1e293b;
-    box-sizing: border-box;
-    transition: all 0.2s ease;
-}
+        /* CAROUSEL CONTROLLER KECIL & KEMAS */
+        .carousel-wrapper {
+            position: relative;
+            margin-bottom: 36px;
+            overflow: hidden;
+            border-radius: 20px;
+            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.1);
+        }
 
-.search-box input:focus {
-    outline: none;
-    border-color: #1e3a8a;
-    box-shadow: 0 0 0 3px rgba(30, 58, 138, 0.15);
-}
+        .carousel-container {
+            display: flex;
+            transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            width: 100%;
+        }
 
-/* PREMIUM DARK BLUE FILTER BUTTON */
-.filter-btn {
-    padding: 0 24px;
-    background: white;
-    border: 1px solid #cbd5e1;
-    border-radius: 12px;
-    cursor: pointer;
-    font-weight: 600; /* Dikurangkan dari 700 */
-    font-size: 14px;
-    color: #1e3a8a; /* Tukar ke dark blue */
-    transition: all 0.2s ease;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
+        .hero-banner {
+            flex: 0 0 100%;
+            width: 100%;
+            background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+            color: white;
+            display: flex;
+            min-height: 220px; /* Diperkecilkan dari 280px */
+            max-height: 240px;
+        }
 
-.filter-btn:hover {
-    border-color: #1e3a8a;
-    background: #eff6ff;
-}
+        .hero-text-side {
+            flex: 1.3;
+            padding: 24px 32px; /* Pad mengecil */
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            z-index: 2;
+        }
 
-.filter-btn.active {
-    background: #1e3a8a; /* Tukar ke dark blue */
-    color: white;
-    border-color: #1e3a8a;
-    box-shadow: 0 4px 12px rgba(30, 58, 138, 0.25);
-}
+        .hero-badge {
+            align-self: flex-start;
+            background: #f59e0b;
+            color: #0f172a;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            margin-bottom: 10px;
+        }
 
-/* GRID SYSTEM */
-.grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-    gap: 28px;
-}
+        .hero-title {
+            font-family: 'Playfair Display', serif;
+            color: white;
+            margin: 0 0 8px 0;
+            font-size: 24px; /* Kecilkan teks banner */
+            line-height: 1.2;
+        }
 
-/* PREMIUM MODERN CARD DESIGN */
-.card {
-    background: white;
-    border-radius: 16px;
-    overflow: hidden;
-    box-shadow: 0 4px 18px rgba(15, 23, 42, 0.04);
-    border: 1px solid #e2e8f0;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    display: flex;
-    flex-direction: column;
-}
+        .hero-desc {
+            font-size: 13px;
+            color: #cbd5e1;
+            max-width: 580px;
+            line-height: 1.5;
+            margin: 0 0 16px 0;
+        }
 
-.card:hover {
-    transform: translateY(-6px);
-    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.09);
-    border-color: #cbd5e1;
-}
+        .hero-action-btn {
+            align-self: flex-start;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: white;
+            color: #1e3a8a;
+            padding: 8px 18px;
+            border-radius: 8px;
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 13px;
+            transition: all 0.2s;
+        }
 
-.card .img-wrapper {
-    width: 100%;
-    height: 180px;
-    overflow: hidden;
-    background: #e2e8f0;
-}
+        .hero-action-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(255,255,255,0.15);
+        }
 
-.card img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    transition: transform 0.5s ease;
-}
+        .hero-image-side {
+            flex: 0.7;
+            position: relative;
+            overflow: hidden;
+        }
 
-.card:hover img {
-    transform: scale(1.06);
-}
+        .hero-image-side img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
 
-.card-content {
-    padding: 20px;
-    display: flex;
-    flex-direction: column;
-    flex-grow: 1;
-}
+        .hero-image-side::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(90deg, #1e3a8a 0%, transparent 100%);
+            z-index: 1;
+        }
 
-.card h3 {
-    margin: 0 0 8px 0;
-    font-size: 17px;
-    font-weight: 600; /* FON DIKECILKAN / DINIPISKAN supaya tak nampak serabut */
-    color: #0f172a;
-    line-height: 1.4;
-}
+        /* BUTANG PREV / NEXT NAVIGASI */
+        .carousel-btn {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            background: rgba(255, 255, 255, 0.25);
+            backdrop-filter: blur(4px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 10;
+            transition: all 0.2s;
+            font-size: 18px;
+        }
 
-.meta {
-    font-size: 12px;
-    color: #64748b;
-    margin-top: 4px;
-    line-height: 1.6;
-    font-weight: 500;
-}
+        .carousel-btn:hover {
+            background: white;
+            color: #0f172a;
+        }
 
-.desc {
-    font-size: 13px;
-    color: #475569;
-    margin-top: 12px;
-    margin-bottom: 16px;
-    line-height: 1.6;
-    height: 60px;
-    overflow: hidden;
-    display: -webkit-box;
-    -webkit-line-clamp: 3;
-    -webkit-box-orient: vertical;
-}
+        .carousel-btn.prev { left: 16px; }
+        .carousel-btn.next { right: 16px; }
 
-/* BUTTON FOLLOW THEME DARK BLUE */
-.btn {
-    display: block;
-    margin-top: auto;
-    padding: 12px;
-    background: #1e3a8a; /* Dark Blue */
-    color: white;
-    text-align: center;
-    border-radius: 10px;
-    text-decoration: none;
-    font-size: 13px;
-    font-weight: 600; /* Font sederhana kemas */
-    transition: all 0.2s ease;
-}
+        /* DOTS INDICATOR */
+        .carousel-dots {
+            position: absolute;
+            bottom: 12px;
+            left: 32px;
+            display: flex;
+            gap: 6px;
+            z-index: 10;
+        }
 
-.btn:hover {
-    background: #1d4ed8;
-    box-shadow: 0 4px 12px rgba(30, 58, 138, 0.25);
-}
+        .dot {
+            width: 7px;
+            height: 7px;
+            background: rgba(255, 255, 255, 0.4);
+            border-radius: 50%;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
 
-/* FLOATING BOT BUTTON */
-.bot-btn {
-    position: fixed;
-    bottom: 24px;
-    right: 24px;
-    background: #1e3a8a; /* Dark Blue */
-    color: white;
-    width: 60px;
-    height: 60px;
-    border-radius: 50%;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    font-size: 24px;
-    cursor: pointer;
-    box-shadow: 0 4px 20px rgba(30, 58, 138, 0.3);
-    transition: all 0.2s ease;
-    z-index: 999;
-}
+        .dot.active {
+            background: white;
+            width: 20px;
+            border-radius: 4px;
+        }
 
-.bot-btn:hover {
-    transform: scale(1.1);
-    background: #1d4ed8;
-}
+        @media (max-width: 768px) {
+            .hero-banner { flex-direction: column; max-height: none; }
+            .hero-image-side { height: 130px; }
+            .hero-image-side::before { background: linear-gradient(0deg, #1e3a8a 0%, transparent 100%); }
+            .carousel-dots { left: 50%; transform: translateX(-50%); }
+        }
 
-/* CHATBOT WINDOW YANG BETUL-BETUL BESAR & LUAS */
-.chat-container {
-    display: none;
-    position: fixed;
-    /* Sentiasa buka di tengah-tengah skrin sedikit ke kanan */
-    top: calc(50vh - 340px); 
-    left: calc(50vw - 325px);
-    width: 650px;       /* Lebar dinaikkan ke 650px (Memang luas!) */
-    height: 680px;      /* Tinggi dinaikkan ke 680px */
-    background: rgba(255, 255, 255, 0.98);
-    backdrop-filter: blur(12px);
-    border-radius: 24px;
-    overflow: hidden;
-    box-shadow: 0 25px 60px rgba(15, 23, 42, 0.3);
-    border: 1px solid rgba(0, 0, 0, 0.1);
-    z-index: 1000;
-}
+        .section-title {
+            font-family: 'Playfair Display', serif;
+            font-size: 28px;
+            font-weight: 700;
+            color: #0f172a;
+            margin-bottom: 24px;
+        }
 
-/* Header kekal kemas */
-.chat-header {
-    background: #1e3a8a;
-    color: white;
-    padding: 20px 24px;
-    font-weight: 600;
-    font-size: 16px;
-    cursor: move;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    user-select: none;
-}
+        /* FILTERS & SEARCHBAR */
+        .search-container {
+            display: flex;
+            gap: 16px;
+            margin-bottom: 36px;
+            background: white;
+            padding: 16px;
+            border-radius: 16px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.02);
+            border: 1px solid #e2e8f0;
+            align-items: center;
+        }
 
-/* Body chat automatik ikut saiz besar */
-.chat-body {
-    height: 500px;          /* Diturunkan dari 520px supaya ada ruang bernafas kat bawah */
-    overflow-y: auto;
-    padding: 24px;
-    background: #f8fafc;
-    scroll-behavior: smooth;
-}
+        .search-box {
+            flex: 1;
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
 
-.bot-message,
-.user-message {
-    padding: 12px 16px;
-    border-radius: 14px;
-    margin-bottom: 12px;
-    max-width: 80%;
-    font-size: 13.5px;
-    line-height: 1.5;
-}
+        .search-box i {
+            position: absolute;
+            left: 16px;
+            color: #94a3b8;
+            font-size: 18px;
+        }
 
-.bot-message {
-    background: white;
-    color: #1e293b;
-    border-bottom-left-radius: 4px;
-    border: 1px solid #e2e8f0;
-}
+        .search-box input {
+            width: 100%;
+            padding: 14px 16px 14px 44px;
+            border-radius: 12px;
+            border: 1px solid #cbd5e1;
+            background: #f8fafc;
+            font-size: 14px;
+            color: #0f172a;
+            transition: all 0.2s;
+        }
 
-.user-message {
-    background: #1e3a8a; /* Dark Blue */
-    color: white;
-    margin-left: auto;
-    border-bottom-right-radius: 4px;
-}
+        .search-box input:focus {
+            outline: none;
+            border-color: #2563eb;
+            background: white;
+            box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.1);
+        }
 
-/* TEMPAT INPUT MESEJ DI-UPGRADE (FLOATING & TINGGI SIKIT) */
-.chat-footer {
-    display: flex;
-    gap: 12px;
-    padding: 14px 20px;
-    margin: 0 16px 16px 16px; /* Ada jarak (margin) dari dinding kiri, kanan, & bawah window */
-    background: #ffffff;
-    border: 1px solid #e2e8f0; /* Tukar jadi border penuh keliling sebab dia dah terapung */
-    border-radius: 16px;       /* Lekukan yang kemas */
-    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.03); /* Sedikit shadow biar nampak terapung */
-}
+        #kategoriFilter {
+            padding: 14px 20px;
+            border-radius: 12px;
+            border: 1px solid #cbd5e1;
+            background: white;
+            font-size: 14px;
+            color: #334155;
+            font-weight: 500;
+            cursor: pointer;
+            min-width: 200px;
+        }
 
-/* Kotak taip mesej */
-.chat-footer input {
-    flex: 1;
-    padding: 10px 14px;
-    border: none;             /* Buang border asal sebab kita guna border footer */
-    background: transparent;  /* Biar dia blend-in dengan footer putih */
-    font-size: 14px;
-    color: #1e293b;
-}
+        .filter-btn {
+            padding: 14px 24px;
+            background: white;
+            border: 1px solid #cbd5e1;
+            border-radius: 12px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 14px;
+            color: #1e3a8a;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            white-space: nowrap;
+        }
 
-.chat-footer input:focus {
-    outline: none;            /* Tak payah border biru menyala sebab footer dah cantik */
-}
+        .filter-btn:hover {
+            border-color: #1e3a8a;
+            background: #f0f5ff;
+        }
 
-/* Butang Hantar */
-.chat-footer button {
-    background: #1e3a8a;
-    color: white;
-    border: none;
-    padding: 0 20px;
-    border-radius: 10px;
-    cursor: pointer;
-    font-weight: 600;
-    font-size: 13.5px;
-    transition: background 0.2s;
-}
+        .filter-btn.active {
+            background: #1e3a8a;
+            color: white;
+            border-color: #1e3a8a;
+            box-shadow: 0 4px 12px rgba(30, 58, 138, 0.2);
+        }
 
-.chat-footer button:hover {
-    background: #1d4ed8;
-}
-</style>
+        /* GRID CARDS */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 30px;
+        }
+
+        .card {
+            background: white;
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.03), 0 10px 15px -3px rgba(0, 0, 0, 0.03);
+            border: 1px solid #e2e8f0;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        .card:hover {
+            transform: translateY(-6px);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.08);
+            border-color: #cbd5e1;
+        }
+
+        .card .img-wrapper {
+            width: 100%;
+            height: 190px;
+            overflow: hidden;
+            background: #f1f5f9;
+            position: relative;
+        }
+
+        .card img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.5s ease;
+        }
+
+        .card:hover img { transform: scale(1.05); }
+
+        .status-badge {
+            position: absolute;
+            top: 14px;
+            left: 14px;
+            background: #dcfce7;
+            color: #15803d;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-radius: 30px;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            text-transform: uppercase;
+        }
+
+        .card-content {
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            flex-grow: 1;
+        }
+
+        .card h3 {
+            font-family: 'Playfair Display', serif;
+            margin: 0 0 12px 0;
+            font-size: 19px;
+            font-weight: 700;
+            color: #0f172a;
+            line-height: 1.4;
+        }
+
+        .meta {
+            font-size: 12.5px;
+            color: #64748b;
+            margin-bottom: 14px;
+            line-height: 1.6;
+            font-weight: 500;
+        }
+
+        .meta div {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-bottom: 4px;
+        }
+
+        .meta i { color: #475569; font-size: 15px; }
+
+        .desc {
+            font-size: 13px;
+            color: #475569;
+            line-height: 1.6;
+            height: 62px;
+            overflow: hidden;
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            -webkit-box-orient: vertical;
+            margin-bottom: 20px;
+        }
+
+        .card-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-top: auto;
+        }
+
+        .btn-main {
+            display: block;
+            padding: 12px;
+            background: #1e3a8a;
+            color: white;
+            text-align: center;
+            border-radius: 10px;
+            text-decoration: none;
+            font-size: 13px;
+            font-weight: 600;
+            transition: all 0.2s ease;
+            border: none;
+        }
+
+        .btn-main:hover {
+            background: #1d4ed8;
+            box-shadow: 0 4px 12px rgba(30, 58, 138, 0.2);
+        }
+
+        .btn-secondary {
+            display: block;
+            padding: 11px;
+            background: #ffffff;
+            color: #10b981;
+            text-align: center;
+            border-radius: 10px;
+            text-decoration: none;
+            font-size: 13px;
+            font-weight: 600;
+            transition: all 0.2s ease;
+            border: 1px solid #10b981;
+        }
+
+        .btn-secondary:hover { background: #ecfdf5; }
+
+        /* CHATBOT */
+        .bot-btn {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            background: #1e3a8a;
+            color: white;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 24px;
+            cursor: pointer;
+            box-shadow: 0 4px 20px rgba(30, 58, 138, 0.3);
+            transition: all 0.2s ease;
+            z-index: 999;
+        }
+
+        .bot-btn:hover { transform: scale(1.1); background: #1d4ed8; }
+
+        .chat-container {
+            display: none;
+            position: fixed;
+            top: calc(50vh - 340px); 
+            left: calc(50vw - 325px);
+            width: 650px;       
+            height: 680px;      
+            background: rgba(255, 255, 255, 0.98);
+            backdrop-filter: blur(12px);
+            border-radius: 24px;
+            overflow: hidden;
+            box-shadow: 0 25px 60px rgba(15, 23, 42, 0.3);
+            border: 1px solid rgba(0, 0, 0, 0.1);
+            z-index: 1000;
+        }
+
+        .chat-header {
+            background: #1e3a8a;
+            color: white;
+            padding: 20px 24px;
+            font-weight: 600;
+            font-size: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .chat-body {
+            height: 500px;          
+            overflow-y: auto;
+            padding: 24px;
+            background: #f8fafc;
+            scroll-behavior: smooth;
+        }
+
+        .bot-message, .user-message {
+            padding: 12px 16px;
+            border-radius: 14px;
+            margin-bottom: 12px;
+            max-width: 80%;
+            font-size: 13.5px;
+            line-height: 1.5;
+        }
+
+        .bot-message {
+            background: white;
+            color: #1e293b;
+            border-bottom-left-radius: 4px;
+            border: 1px solid #e2e8f0;
+        }
+
+        .user-message {
+            background: #1e3a8a;
+            color: white;
+            margin-left: auto;
+            border-bottom-right-radius: 4px;
+        }
+
+        .chat-footer {
+            display: flex;
+            gap: 12px;
+            padding: 14px 20px;
+            margin: 0 16px 16px 16px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 16px;       
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.03);
+        }
+
+        .chat-footer input {
+            flex: 1;
+            padding: 10px 14px;
+            border: none;            
+            background: transparent;  
+            font-size: 14px;
+            color: #1e293b;
+        }
+
+        .chat-footer input:focus { outline: none; }
+        .chat-footer button {
+            background: #1e3a8a;
+            color: white;
+            border: none;
+            padding: 0 20px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 13.5px;
+            transition: background 0.2s;
+        }
+        .chat-footer button:hover { background: #1d4ed8; }
+    </style>
 </head>
 
 <body>
@@ -484,196 +819,236 @@ h2 {
     <div class="brand">🎓 UniHub</div>
 
     <div class="nav-right">
-        <div class="icon" onclick="toggleNotif()">🔔</div>
+        <div class="icon" onclick="toggleNotif()">
+            🔔
+            <?php if ($total_notif > 0) { ?>
+                <span class="notif-badge"><?php echo $total_notif; ?></span>
+            <?php } ?>
+        </div>
 
         <div class="notif-box" id="notifBox">
-            <div class="notif-header">Notifications</div>
+            <div class="notif-header" style="display: flex; justify-content: space-between; align-items: center;">
+                <span>Notifikasi</span>
+                <div style="display: flex; gap: 8px; align-items: center;">
+                    <?php if ($total_notif > 0) { ?>
+                        <span style="background: #e0f2fe; color: #0369a1; font-size: 11px; padding: 2px 8px; border-radius: 20px; font-weight: 600;">
+                            <?php echo $total_notif; ?> Baru
+                        </span>
+                        <a href="clear_notif.php" style="font-size: 11px; color: #ef4444; text-decoration: none; font-weight: 600;" onclick="return confirm('Padam semua notifikasi?')">
+                            🗑️ Buang Semua
+                        </a>
+                    <?php } ?>
+                </div>
+            </div>
             <?php
-            $id_pelajar = $_SESSION['IDPengguna']; 
-            
-            // Query data notifikasi real-time
-            $notif_result = $conn->query("SELECT * FROM notifikasi WHERE IDPengguna = '$id_pelajar' ORDER BY TarikhHantar DESC LIMIT 5");
+            if($total_notif > 0) {
+                foreach($notifications as $n) {
+                    $isUnread = isset($n['unread']) && $n['unread'];
+                    $bgStyle = $isUnread ? "background: #eff6ff; font-weight: 600; color: #1e40af;" : "";
 
-            if($notif_result && $notif_result->num_rows > 0) {
-                while($notif_row = $notif_result->fetch_assoc()) {
-                    echo "<div class='notif-item'>📢 " . htmlspecialchars($notif_row['Mesej']) . "</div>";
+                    echo "<a href='" . $n['link'] . "' class='notif-item-link'>";
+                    echo "<div class='notif-item' style='display: flex; align-items: flex-start; gap: 10px; " . $bgStyle . "'>";
+                    echo "<span style='font-size: 16px;'>" . $n['icon'] . "</span>";
+                    echo "<div>";
+                    echo "<div>" . $n['message'] . "</div>";
+                    echo "<div style='font-size: 11px; color: #94a3b8; margin-top: 4px;'>" . $n['subtext'] . "</div>";
+                    echo "</div>";
+                    echo "</div>";
+                    echo "</a>";
                 }
             } else {
-                // Teks backup asal milik kau sekiranya DB tiada rekod data
-                echo "<div class='notif-item'>📢 New program available</div>";
-                echo "<div class='notif-item'>🎓 Explore latest events</div>";
+                echo "<div class='notif-item' style='text-align: center; color: #94a3b8; padding: 20px;'>📢 Tiada notifikasi baru</div>";
             }
             ?>
         </div>
 
         <div class="user-box">
-            <?php echo $_SESSION['nama']; ?>
+            <i class='bx bx-user-circle' style='vertical-align: middle; font-size: 16px; margin-right: 4px;'></i>
+            <?php echo htmlspecialchars($_SESSION['nama']); ?>
         </div>
-<a href="saved_program.php"
-style="
-background:#10b981;
-padding:8px 14px;
-border-radius:10px;
-color:white;
-text-decoration:none;
-font-size:13px;
-font-weight:600;
-">
-📂 Saved (<?php echo $savedCount; ?>)
-</a>
 
-<a href="my_registration.php"
-style="
-background:#3b82f6;
-padding:8px 14px;
-border-radius:10px;
-color:white;
-text-decoration:none;
-font-size:13px;
-font-weight:600;
-">
-📋 My Programs (<?php echo $registerCount; ?>)
-</a>
-        <a href="../logout.php" class="logout">Logout</a>
+        <a href="saved_program.php" class="nav-btn saved">
+            <i class='bx bx-folder'></i> Disimpan (<?php echo $savedCount; ?>)
+        </a>
+
+        <a href="my_registration.php" class="nav-btn registered">
+            <i class='bx bx-spreadsheet'></i> Program Didaftar (<?php echo $registerCount; ?>)
+        </a>
+
+        <a href="../logout.php" class="logout">Log Keluar</a>
     </div>
 </div>
 
 <div class="container">
 
-<?php if($latest){ ?>
-<div style="
-background:linear-gradient(135deg,#1e3a8a,#2563eb);
-color:white;
-padding:30px;
-border-radius:20px;
-margin-bottom:30px;
-position:relative;
-overflow:hidden;
-">
-
-<div style="
-position:absolute;
-top:15px;
-right:15px;
-background:#f59e0b;
-padding:6px 12px;
-border-radius:20px;
-font-size:12px;
-font-weight:bold;
-">
-🔥 MOST RECENTLY ADDED
-</div>
-
-<h2 style="color:white;margin:0;">
-<?php echo $latest['NamaProgram']; ?>
-</h2>
-
-<p>
-<?php echo substr($latest['Deskripsi'],0,120); ?>...
-</p>
-
-<a href="program_detail.php?id=<?php echo $latest['IDProgram']; ?>"
-style="
-display:inline-block;
-background:white;
-color:#1e3a8a;
-padding:10px 20px;
-border-radius:10px;
-text-decoration:none;
-font-weight:bold;
-">
-Lihat Program
-</a>
-
-</div>
-<?php } ?>
-
-<h2>📢 Explore Programs</h2>
-
-<div class="search-container">
-
-    <div class="search-box">
-        <input type="text" id="search" placeholder="Search program...">
-    </div>
-
-    <!-- FILTER KATEGORI -->
-    <select id="kategoriFilter" onchange="filterPrograms()">
-
-        <option value="">Semua Kategori</option>
-
-        <?php
-        $kategoriList = $conn->query("
-            SELECT *
-            FROM kategori_program
-        ");
-
-        while($k = $kategoriList->fetch_assoc()){
-        ?>
-
-        <option value="<?php echo $k['IDKategori']; ?>">
-            <?php echo $k['NamaKategori']; ?>
-        </option>
-
-        <?php } ?>
-
-    </select>
-
-    <button class="filter-btn" id="recommendBtn" onclick="toggleRecommend()">
-        ✨ Disyorkan Untuk Anda
-    </button>
-
-</div>
-
-<div class="grid" id="programList">
-
-<?php
-$result = $conn->query("SELECT * FROM program WHERE StatusProgram='Aktif'");
-
-while($row = $result->fetch_assoc()) {
-    $is_recommended = ($row['IDKategori'] == $minat_pelajar) ? 'yes' : 'no';
-?>
-
-<div class="card" data-kategori="<?php echo $row['IDKategori']; ?>" data-recommended="<?php echo $is_recommended; ?>">
-    <div class="img-wrapper">
-        <img src="../uploads/<?php echo $row['Gambar']; ?>" alt="Gambar Program">
-    </div>
-
-    <div class="card-content">
-        <h3><?php echo $row['NamaProgram']; ?></h3>
-
-        <div class="meta">
-            📅 <?php echo $row['TarikhProgram']; ?><br>
-            📍 <?php echo $row['Lokasi']; ?>
+    <?php if($latestProgram->num_rows > 0) { ?>
+    <div class="carousel-wrapper">
+        <button class="carousel-btn prev" onclick="moveSlide(-1)">❮</button>
+        <button class="carousel-btn next" onclick="moveSlide(1)">❯</button>
+        
+        <div class="carousel-container" id="carouselContainer">
+            <?php while($latest = $latestProgram->fetch_assoc()) { ?>
+            <div class="hero-banner">
+                <div class="hero-text-side">
+                    <div class="hero-badge">🔥 PROGRAM TERBARU</div>
+                    <h2 class="hero-title"><?php echo htmlspecialchars($latest['NamaProgram']); ?></h2>
+                    <p class="hero-desc"><?php echo htmlspecialchars(substr($latest['Deskripsi'], 0, 120)); ?>...</p>
+                    <a href="program_detail.php?id=<?php echo $latest['IDProgram']; ?>" class="hero-action-btn">
+                        Lihat Program Impian <i class='bx bx-right-arrow-alt'></i>
+                    </a>
+                </div>
+                <div class="hero-image-side">
+                    <img src="../uploads/<?php echo $latest['Gambar']; ?>" alt="Imej Hero">
+                </div>
+            </div>
+            <?php } ?>
         </div>
 
-        <div class="desc">
-            <?php echo $row['Deskripsi']; ?>
+        <div class="carousel-dots" id="carouselDots"></div>
+    </div>
+    <?php } ?>
+
+    <h2 class="section-title">📢 Terokai Program</h2>
+
+    <div class="search-container">
+        <div class="search-box">
+            <i class='bx bx-search'></i>
+            <input type="text" id="search" placeholder="Cari program impian anda di sini...">
         </div>
 
-        <a href="program_detail.php?id=<?php echo $row['IDProgram']; ?>" class="btn">
-    Lihat Butiran
-</a>
-            <a href="save_program.php?id=<?php echo $row['IDProgram']; ?>"
-class="btn"
-style="background:#10b981;margin-top:10px;">
-💾 Simpan
-</a>
-        </a>
+        <select id="kategoriFilter" onchange="filterPrograms()">
+            <option value="">Semua Kategori</option>
+            <?php
+            $kategoriList = $conn->query("SELECT * FROM kategori_program");
+            while($k = $kategoriList->fetch_assoc()){
+            ?>
+                <option value="<?php echo $k['IDKategori']; ?>">
+                    <?php echo htmlspecialchars($k['NamaKategori']); ?>
+                </option>
+            <?php } ?>
+        </select>
+
+        <button class="filter-btn" id="recommendBtn" onclick="toggleRecommend()">
+            ✨ Disyorkan Untuk Anda
+        </button>
     </div>
-</div>
 
-<?php } ?>
+    <div class="grid" id="programList">
+    <?php
+    $result = $conn->query("
+        SELECT *
+        FROM program
+        WHERE StatusProgram='Aktif'
+        AND TarikhProgram >= CURDATE()
+        ORDER BY TarikhProgram ASC
+    ");
 
-</div>
+    while($row = $result->fetch_assoc()) {
+        $is_recommended = ($row['IDKategori'] == $minat_pelajar) ? 'yes' : 'no';
+    ?>
+    <div class="card" data-kategori="<?php echo $row['IDKategori']; ?>" data-recommended="<?php echo $is_recommended; ?>">
+        <div class="img-wrapper">
+            <img src="../uploads/<?php echo $row['Gambar']; ?>" alt="Gambar Program">
+            <div class="status-badge">
+                <span style="color:#22c55e; font-size:12px;">●</span> Aktif
+            </div>
+        </div>
+
+        <div class="card-content">
+            <h3><?php echo htmlspecialchars($row['NamaProgram']); ?></h3>
+
+            <div class="meta">
+                <div><i class='bx bx-calendar'></i> <?php echo htmlspecialchars($row['TarikhProgram']); ?></div>
+                <div><i class='bx bx-map'></i> <?php echo htmlspecialchars($row['Lokasi']); ?></div>
+            </div>
+
+            <div class="desc">
+                <?php echo htmlspecialchars($row['Deskripsi']); ?>
+            </div>
+
+            <div class="card-actions">
+                <a href="program_detail.php?id=<?php echo $row['IDProgram']; ?>" class="btn-main">
+                    Lihat Butiran
+                </a>
+                <a href="save_program.php?id=<?php echo $row['IDProgram']; ?>" class="btn-secondary">
+                    💾 Simpan Program
+                </a>
+            </div>
+        </div>
+    </div>
+    <?php } ?>
+    </div>
 
 </div>
 
 <div class="bot-btn" onclick="toggleBot()">🤖</div>
 
+<div class="chat-container" id="chatBox">
+    <div class="chat-header">
+        <span>🤖 Chatbot UniHub</span>
+        <i class='bx bx-x' style='cursor:pointer; font-size:24px;' onclick="toggleBot()"></i>
+    </div>
+    <div class="chat-body" id="chatBody">
+        <div class="bot-message">Hi! Tanya saya tentang program 😊</div>
+    </div>
+    <div class="chat-footer">
+        <input type="text" id="userMessage" placeholder="Taip soalan..." onkeydown="if(event.key === 'Enter') sendMessage()">
+        <button onclick="sendMessage()">Hantar</button>
+    </div>
+</div>
+
 <script>
+// LOGIK CAROUSEL SLIDER MALAR SEGAR
+let currentSlide = 0;
+const slides = document.querySelectorAll('.carousel-container .hero-banner');
+const totalSlides = slides.length;
+const container = document.getElementById('carouselContainer');
+const dotsContainer = document.getElementById('carouselDots');
+
+if(totalSlides > 0) {
+    // Bina dot indicators secara dinamik mengikut jumlah program dipulangkan
+    for (let i = 0; i < totalSlides; i++) {
+        const dot = document.createElement('div');
+        dot.classList.add('dot');
+        if(i === 0) dot.classList.add('active');
+        dot.addEventListener('click', () => goToSlide(i));
+        dotsContainer.appendChild(dot);
+    }
+}
+
+function updateSlider() {
+    container.style.transform = `translateX(-${currentSlide * 100}%)`;
+    const dots = document.querySelectorAll('.carousel-dots .dot');
+    dots.forEach((dot, index) => {
+        if(index === currentSlide) dot.classList.add('active');
+        else dot.classList.remove('active');
+    });
+}
+
+function moveSlide(direction) {
+    currentSlide += direction;
+    if (currentSlide >= totalSlides) currentSlide = 0;
+    if (currentSlide < 0) currentSlide = totalSlides - 1;
+    updateSlider();
+}
+
+function goToSlide(index) {
+    currentSlide = index;
+    updateSlider();
+}
+
+// Auto pusing setiap 5 saat
+let autoSlide = setInterval(() => moveSlide(1), 5000);
+
+// Reset timer auto pusing jika user ada tekan butang secara manual
+document.querySelector('.carousel-wrapper').addEventListener('mouseenter', () => clearInterval(autoSlide));
+document.querySelector('.carousel-wrapper').addEventListener('mouseleave', () => {
+    autoSlide = setInterval(() => moveSlide(1), 5000);
+});
+
+
 let showOnlyRecommended = false;
 
-// LOGIK TAPIS REKOMENDASI (100% SAMA SEPERTI ASAL)
 function toggleRecommend() {
     let btn = document.getElementById('recommendBtn');
     showOnlyRecommended = !showOnlyRecommended;
@@ -683,7 +1058,6 @@ function toggleRecommend() {
     } else {
         btn.classList.remove('active');
     }
-    
     filterPrograms();
 }
 
@@ -702,30 +1076,23 @@ function filterPrograms() {
         let matchesRecommend = !showOnlyRecommended || (showOnlyRecommended && isRecData === 'yes');
         
         if(matchesSearch && matchesRecommend && kategoriMatch) {
-            card.style.display = "flex"; /* Ditukar ke flex supayas susunan card content modern uniform */
+            card.style.display = "flex"; 
         } else {
             card.style.display = "none";
         }
     });
 }
 
-// EVENT SEARCH
 document.getElementById('search').addEventListener('keyup', filterPrograms);
 
-// NOTIF TOGGLE
 function toggleNotif() {
     let box = document.getElementById("notifBox");
     box.style.display = (box.style.display === "block") ? "none" : "block";
 }
 
-// CHATBOT TOGGLE
 function toggleBot(){
     let box = document.getElementById("chatBox");
-    if(box.style.display=="block"){
-        box.style.display="none";
-    }else{
-        box.style.display="block";
-    }
+    box.style.display = (box.style.display === "block") ? "none" : "block";
 }
 
 function sendMessage(){
@@ -734,6 +1101,7 @@ function sendMessage(){
 
     document.getElementById("chatBody").innerHTML += "<div class='user-message'>" + msg + "</div>";
     document.getElementById("userMessage").value = "";
+    document.getElementById("chatBody").scrollTop = document.getElementById("chatBody").scrollHeight;
 
     fetch("chatbot_process.php", {
         method: "POST",
@@ -747,17 +1115,6 @@ function sendMessage(){
     });
 }
 </script>
-
-<div class="chat-container" id="chatBox">
-    <div class="chat-header">🤖 UniHub Assistant</div>
-    <div class="chat-body" id="chatBody">
-        <div class="bot-message">Hi! Tanya saya tentang program 😊</div>
-    </div>
-    <div class="chat-footer">
-    <input type="text" id="userMessage" placeholder="Taip soalan..." onkeydown="if(event.key === 'Enter') sendMessage()">
-    <button onclick="sendMessage()">Hantar</button>
-</div>
-</div>
 
 </body>
 </html>

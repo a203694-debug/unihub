@@ -9,6 +9,10 @@ if(!isset($_SESSION['IDPengguna']) || $_SESSION['peranan'] != "Penganjur") {
 include '../config/db.php';
 
 $idPenganjur = $_SESSION['IDPengguna'];
+
+/* ================== TAB VIEW SYSTEM ================== */
+$view = isset($_GET['view']) ? $_GET['view'] : 'semua';
+
 /* ================== NOTIFICATION ================== */
 $notifData = $conn->query("
     SELECT * FROM notifikasi 
@@ -23,80 +27,106 @@ $countNotif = $conn->query("
     AND StatusBaca='Belum Baca'
 ")->fetch_assoc()['total'];
 
-/* ================== ANALYTICS ================== */
+/* ================== ANALYTICS (HANYA DIKIRA JIKA VIEW == 'SEMUA') ================== */
+if ($view == 'semua') {
+    $totalProgram = $conn->query("
+        SELECT COUNT(*) as total 
+        FROM program 
+        WHERE IDPenganjur='$idPenganjur' AND StatusProgram != 'Draft'
+    ")->fetch_assoc()['total'];
 
-$totalProgram = $conn->query("
-    SELECT COUNT(*) as total 
-    FROM program 
-    WHERE IDPenganjur='$idPenganjur'
-")->fetch_assoc()['total'];
+    $activeProgram = $conn->query("
+        SELECT COUNT(*) as total 
+        FROM program 
+        WHERE StatusProgram='Aktif' 
+        AND IDPenganjur='$idPenganjur'
+    ")->fetch_assoc()['total'];
 
-$activeProgram = $conn->query("
-    SELECT COUNT(*) as total 
-    FROM program 
-    WHERE StatusProgram='Aktif' 
-    AND IDPenganjur='$idPenganjur'
-")->fetch_assoc()['total'];
+    $pendingProgram = $conn->query("
+        SELECT COUNT(*) as total 
+        FROM program 
+        WHERE StatusProgram='Menunggu'
+        AND IDPenganjur='$idPenganjur'
+    ")->fetch_assoc()['total'];
 
-$pendingProgram = $conn->query("
-    SELECT COUNT(*) as total 
-    FROM program 
-    WHERE StatusProgram='Menunggu'
-    AND IDPenganjur='$idPenganjur'
-")->fetch_assoc()['total'];
+    $rejectedProgram = $conn->query("
+        SELECT COUNT(*) as total 
+        FROM program 
+        WHERE StatusProgram='Ditolak'
+        AND IDPenganjur='$idPenganjur'
+    ")->fetch_assoc()['total'];
 
-$rejectedProgram = $conn->query("
-    SELECT COUNT(*) as total 
-    FROM program 
-    WHERE StatusProgram='Ditolak'
-    AND IDPenganjur='$idPenganjur'
-")->fetch_assoc()['total'];
+    $totalPendaftaran = $conn->query("
+        SELECT COUNT(*) as total 
+        FROM pendaftaran pd
+        JOIN program p ON pd.IDProgram = p.IDProgram
+        WHERE p.IDPenganjur='$idPenganjur'
+    ")->fetch_assoc()['total'] ?? 0;
 
-$clicks = $conn->query("
-    SELECT SUM(a.JumlahKlik) as total 
-    FROM analitik a 
-    JOIN program p ON a.IDProgram = p.IDProgram 
-    WHERE p.IDPenganjur='$idPenganjur'
-")->fetch_assoc()['total'] ?? 0;
+    $approvalRate = ($totalProgram > 0) 
+        ? round(($activeProgram / $totalProgram) * 100)
+        : 0;
 
-$approvalRate = ($totalProgram > 0) 
-    ? round(($activeProgram / $totalProgram) * 100)
-    : 0;
+    // ANALYTIC RATING
+    $ratingQuery = $conn->query("
+        SELECT AVG(pd.Rating) as purata, COUNT(pd.Rating) as jumlah_rating
+        FROM pendaftaran pd
+        JOIN program p ON pd.IDProgram = p.IDProgram
+        WHERE p.IDPenganjur='$idPenganjur' AND pd.Rating IS NOT NULL
+    ")->fetch_assoc();
 
-/* ================== CHART ================== */
+    $avgRating = $ratingQuery['purata'] ? round($ratingQuery['purata'], 1) : 0;
+    $totalRatingsCount = $ratingQuery['jumlah_rating'] ?? 0;
 
-$trendQuery = $conn->query("
-    SELECT MONTH(TarikhProgram) as bulan, COUNT(*) as total 
-    FROM program 
-    WHERE IDPenganjur='$idPenganjur' 
-    GROUP BY MONTH(TarikhProgram)
-");
+    $programRatingsQuery = $conn->query("
+        SELECT p.NamaProgram, AVG(pd.Rating) as purata_program
+        FROM pendaftaran pd
+        JOIN program p ON pd.IDProgram = p.IDProgram
+        WHERE p.IDPenganjur='$idPenganjur' AND pd.Rating IS NOT NULL
+        GROUP BY p.IDProgram
+        ORDER BY purata_program DESC
+    ");
 
-$bulan = [];
-$totalTrend = [];
+    $progNames = [];
+    $progRatings = [];
+    if ($programRatingsQuery) {
+        while($row = $programRatingsQuery->fetch_assoc()){
+            $progNames[] = $row['NamaProgram'];
+            $progRatings[] = round($row['purata_program'], 2);
+        }
+    }
 
-while($row = $trendQuery->fetch_assoc()){
-    $bulan[] = "Month " . $row['bulan'];
-    $totalTrend[] = $row['total'];
+    /* ================== CHART ================== */
+    $trendQuery = $conn->query("
+        SELECT MONTH(TarikhProgram) as bulan, COUNT(*) as total 
+        FROM program 
+        WHERE IDPenganjur='$idPenganjur' AND StatusProgram != 'Draft'
+        GROUP BY MONTH(TarikhProgram)
+    ");
+
+    $bulan = [];
+    $totalTrend = [];
+    while($row = $trendQuery->fetch_assoc()){
+        $bulan[] = "Bulan " . $row['bulan'];
+        $totalTrend[] = $row['total'];
+    }
+
+    $statusQuery = $conn->query("
+        SELECT StatusProgram, COUNT(*) as total 
+        FROM program 
+        WHERE IDPenganjur='$idPenganjur' 
+        GROUP BY StatusProgram
+    ");
+
+    $statusLabel = [];
+    $statusData = [];
+    while($row = $statusQuery->fetch_assoc()){
+        $statusLabel[] = $row['StatusProgram'];
+        $statusData[] = $row['total'];
+    }
 }
 
-$statusQuery = $conn->query("
-    SELECT StatusProgram, COUNT(*) as total 
-    FROM program 
-    WHERE IDPenganjur='$idPenganjur' 
-    GROUP BY StatusProgram
-");
-
-$statusLabel = [];
-$statusData = [];
-
-while($row = $statusQuery->fetch_assoc()){
-    $statusLabel[] = $row['StatusProgram'];
-    $statusData[] = $row['total'];
-}
-
-/* ================== SEARCH + JOIN ================== */
-
+/* ================== SEARCH + FILTER BY VIEW ================== */
 $search = isset($_GET['search']) ? $_GET['search'] : '';
 
 $sql = "
@@ -107,12 +137,19 @@ $sql = "
     WHERE program.IDPenganjur='$idPenganjur'
 ";
 
+if ($view == 'draft') {
+    $sql .= " AND program.StatusProgram='Draft'";
+} elseif ($view == 'berjaya') {
+    $sql .= " AND program.StatusProgram='Aktif'";
+} else {
+    $sql .= " AND program.StatusProgram != 'Draft'";
+}
+
 if(!empty($search)){
     $sql .= " AND program.NamaProgram LIKE '%$search%'";
 }
 
 $sql .= " ORDER BY program.TarikhCipta DESC";
-
 $program = $conn->query($sql);
 ?>
 
@@ -122,577 +159,389 @@ $program = $conn->query($sql);
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>UniHub | Dashboard Penganjur</title>
+    
+    <link href='https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css' rel='stylesheet'>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
     <style>
-        body {
-            font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
-            margin: 0;
-            background: #f8fafc;
-            color: #1e293b;
-        }
+        /* FONT LALUAN BIASA / SANS-SERIF KEMAS UNTUK ELEMEN LAIN */
+        * { box-sizing: border-box; font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif; }
+        body { margin: 0; background: #f4f6f9; color: #333333; }
+        
+        /* HANYA TAJUK UTAMA SAHAJA MENGGUNAKAN TIMES NEW ROMAN JALUR SERIF */
+        h2, h3, .brand { font-family: 'Times New Roman', Times, serif !important; }
 
-        /* PREMIUM NAVBAR GRADIENT (DESIGN BARU) */
-        .navbar {
-            background: linear-gradient(90deg, #1e3a8a, #2563eb);
-            color: white;
-            padding: 16px 40px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            position: sticky;
-            top: 0;
-            z-index: 100;
-            box-shadow: 0 4px 20px rgba(30, 58, 138, 0.15);
-        }
+        /* Navbar gaya Biru Gelap mengikut imej rujukan */
+        .navbar { background: linear-gradient(180deg, #10224d 0%, #0d1b3e 100%); padding: 14px 40px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.08); }
+        .brand { font-size: 24px; font-weight: 700; color: #ffffff; text-decoration: none; display: flex; align-items: center; gap: 8px; }
+        .nav-right { display: flex; align-items: center; gap: 15px; position: relative; }
+        
+        .nav-link { color: rgba(255,255,255,0.7); text-decoration: none; font-size: 14px; font-weight: 600; padding: 6px 12px; border-bottom: 2px solid transparent; transition: all 0.2s; }
+        .nav-link:hover, .nav-link.active { color: #ffffff; border-bottom: 2px solid #ffffff; }
+        
+        /* Ikon Loceng & Kapsul Maklumat */
+        .icon { cursor: pointer; font-size: 20px; background: rgba(255,255,255,0.1); width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; border-radius: 50%; position: relative; color: #ffca28; }
+        .notif-badge { position: absolute; top: -2px; right: -2px; background: #ef4444; color: white; font-size: 10px; font-weight: bold; padding: 2px 6px; border-radius: 8px; }
+        
+        .user-box { font-size: 13px; font-weight: 600; color: #ffffff; background: rgba(255,255,255,0.08); padding: 6px 14px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.15); display: flex; align-items: center; gap: 6px; }
+        .logout-btn { background: #ef4444; padding: 6px 14px; border-radius: 8px; color: #ffffff; text-decoration: none; font-size: 13px; font-weight: 600; transition: background 0.2s; }
+        .logout-btn:hover { background: #dc2626; }
+        
+        /* Hero Banner Utama */
+        .hero-banner { background: linear-gradient(135deg, #555d98 0%, #1e88e5 100%); color: white; padding: 40px; display: flex; justify-content: space-between; align-items: center; }
+        .hero-banner h2 { font-size: 30px; font-weight: 700; margin: 0; display: flex; align-items: center; gap: 12px; }
+        .hero-banner p { margin: 5px 0 0 0; font-size: 14px; opacity: 0.85; }
 
-        .brand {
-            font-size: 22px;
-            font-weight: 700;
-            letter-spacing: -0.5px;
-            color: white;
-        }
+        .notif-box { display: none; position: absolute; right: 0; top: 50px; width: 340px; background: white; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); border: 1px solid #e2e8f0; overflow: hidden; z-index: 1000; }
+        .notif-header { padding: 12px 16px; font-weight: 700; background: #f8fafc; border-bottom: 1px solid #e2e8f0; font-size: 14px; color: #333; }
+        .notif-item { padding: 12px 16px; font-size: 13px; color: #475569; border-bottom: 1px solid #f1f5f9; }
 
-        .nav-right {
-            display: flex;
-            align-items: center;
-            gap: 16px;
-            position: relative;
-        }
+        .container { max-width: 1300px; margin: 0 auto; padding: 30px 20px; }
+        h3 { font-size: 16px; font-weight: 700; color: #0044cc; margin: 0 0 14px 0; display: flex; align-items: center; gap: 6px; }
+        
+        .action-group { display: flex; gap: 12px; }
+        .btn-create { background: #ffffff; color: #0066cc; padding: 10px 18px; border-radius: 8px; text-decoration: none; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); transition: 0.2s; }
+        .btn-create:hover { background: #f4f6f9; }
+        
+        /* Gaya Butang Eksport Mengikut Reka Bentuk Asal */
+        .btn-export { background: #ffffff; color: #333333; padding: 10px 18px; border-radius: 8px; text-decoration: none; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); transition: 0.2s; }
+        .btn-export:hover { background: #f4f6f9; }
 
-        .icon {
-            cursor: pointer;
-            font-size: 18px;
-            background: rgba(255, 255, 255, 0.15);
-            width: 38px;
-            height: 38px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            border-radius: 50%;
-            transition: all 0.2s ease;
-            position: relative;
-        }
+        /* Grid Statistik & Kad Konten */
+        .analytics { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin: -25px 0 30px 0; position: relative; z-index: 10; padding: 0 20px; }
+        .card-box { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); border: 1px solid rgba(0,0,0,0.03); display: flex; flex-direction: column; justify-content: space-between; }
+        .card-title { color: #888888; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px; }
+        .card-value { font-size: 26px; font-weight: 700; color: #111111; }
+        .card-icon { font-size: 16px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 8px; margin-bottom: 8px; color: white; }
+        
+        .c1 .card-icon { background: #3b82f6; } 
+        .c2 .card-icon { background: #eab308; } 
+        .c3 .card-icon { background: #10b981; } 
+        .c4 .card-icon { background: #ef4444; } 
+        .c6 .card-icon { background: #8b5cf6; } 
+        .c7 .card-icon { background: #ec4899; }
 
-        .icon:hover {
-            background: rgba(255, 255, 255, 0.25);
-            transform: scale(1.05);
-        }
+        .chart-container { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; margin-bottom: 24px; }
+        @media (max-width: 900px) { .chart-container, .rating-analytics-section { grid-template-columns: 1fr !important; } }
+        .chart-box { background: white; padding: 20px; border-radius: 12px; border: 1px solid #e2e8f0; box-shadow: 0 2px 8px rgba(0,0,0,0.02); }
 
-        .notif-badge {
-            position: absolute;
-            top: -4px;
-            right: -4px;
-            background: #ef4444;
-            color: white;
-            font-size: 11px;
-            font-weight: bold;
-            padding: 2px 6px;
-            border-radius: 10px;
-            border: 2px solid #2563eb;
-        }
+        .search-box { background: white; padding: 10px; border-radius: 12px; margin-bottom: 20px; display: flex; gap: 10px; border: 1px solid #e2e8f0; }
+        .search-box input { flex: 1; padding: 10px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 14px; outline: none; }
+        .search-box button { background: #0066cc; color: white; border: none; padding: 0 20px; border-radius: 8px; font-weight: 600; cursor: pointer; }
 
-        .user-box {
-            background: rgba(255, 255, 255, 0.12);
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            padding: 8px 16px;
-            border-radius: 30px;
-            font-size: 13px;
-            font-weight: 500;
-        }
+        .table-box { background: white; border-radius: 12px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.02); border: 1px solid #e2e8f0; overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; text-align: left; }
+        th { padding: 12px; background: #f8fafc; color: #475569; font-size: 12px; font-weight: 700; text-transform: uppercase; border-bottom: 1px solid #e2e8f0; }
+        td { padding: 14px 12px; border-bottom: 1px solid #f1f5f9; font-size: 14px; color: #333333; }
+        
+        .status-badge { padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 700; display: inline-block; }
+        .status-aktif { background: #d1fae5; color: #065f46; }
+        .status-menunggu { background: #fef3c7; color: #92400e; }
+        .status-draft { background: #f1f5f9; color: #475569; }
+        .status-ditolak { background: #fee2e2; color: #991b1b; }
 
-        .logout-btn {
-            background: #ef4444;
-            padding: 8px 16px;
-            border-radius: 10px;
-            color: white;
-            text-decoration: none;
-            font-size: 13px;
-            font-weight: 600;
-            transition: all 0.2s ease;
-        }
-
-        .logout-btn:hover {
-            background: #dc2626;
-            transform: translateY(-1px);
-        }
-
-        /* NOTIFICATION BOX MODERN */
-        .notif-box {
-            display: none;
-            position: absolute;
-            right: 0;
-            top: 55px;
-            width: 320px;
-            background: white;
-            border-radius: 16px;
-            box-shadow: 0 10px 30px rgba(15, 23, 42, 0.15);
-            border: 1px solid #e2e8f0;
-            overflow: hidden;
-            z-index: 1000;
-            animation: fadeIn 0.2s ease-out;
-        }
-
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(-10px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-
-        .notif-header {
-            padding: 16px;
-            font-weight: 600;
-            background: #f8fafc;
-            border-bottom: 1px solid #edf2f7;
-            color: #0f172a;
-            font-size: 14px;
-        }
-
-        .notif-item-link {
-            text-decoration: none;
-            color: inherit;
-            display: block;
-        }
-
-        .notif-item {
-            padding: 14px 16px;
-            font-size: 13px;
-            color: #475569;
-            border-bottom: 1px solid #f1f5f9;
-            transition: background 0.2s;
-            line-height: 1.5;
-        }
-
-        .notif-item:hover {
-            background: #f1f5f9;
-        }
-
-        /* CONTAINER GENERAL */
-        .container {
-            max-width: 1300px;
-            margin: 0 auto;
-            padding: 40px 20px;
-        }
-
-        h2, h3 {
-            font-weight: 700;
-            color: #0f172a;
-            letter-spacing: -0.5px;
-            margin: 0;
-        }
-
-        h2 { font-size: 26px; }
-        h3 { font-size: 18px; margin-bottom: 16px;}
-
-        /* ACTION BUTTONS TOP (DESIGN BARU) */
-        .action-group {
-            display: flex;
-            gap: 12px;
-        }
-
-        .btn-create {
-            background: #22c55e;
-            color: white;
-            padding: 12px 20px;
-            border-radius: 12px;
-            text-decoration: none;
-            font-size: 14px;
-            font-weight: 600;
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            transition: all 0.2s;
-            box-shadow: 0 4px 12px rgba(34, 197, 94, 0.2);
-        }
-
-        .btn-create:hover {
-            background: #16a34a;
-            transform: translateY(-1px);
-        }
-
-        .btn-export {
-            background: #1e3a8a;
-            color: white;
-            padding: 12px 20px;
-            border-radius: 12px;
-            border: none;
-            font-size: 14px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.2s;
-            box-shadow: 0 4px 12px rgba(30, 58, 138, 0.2);
-        }
-
-        .btn-export:hover {
-            background: #1d4ed8;
-            transform: translateY(-1px);
-        }
-
-        /* ANALYTICS GRID SYSTEM (DESIGN BARU) */
-        .analytics {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-            gap: 20px;
-            margin: 32px 0;
-        }
-
-        .card-box {
-            background: white;
-            padding: 24px;
-            border-radius: 16px;
-            box-shadow: 0 4px 18px rgba(15, 23, 42, 0.04);
-            border: 1px solid #e2e8f0;
-            transition: all 0.3s ease;
-            position: relative;
-            overflow: hidden;
-        }
-
-        .card-box:hover {
-            transform: translateY(-4px);
-            box-shadow: 0 10px 25px rgba(15, 23, 42, 0.08);
-        }
-
-        .card-title {
-            color: #64748b;
-            font-size: 13px;
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .card-value {
-            font-size: 30px;
-            font-weight: 700;
-            color: #0f172a;
-            margin-top: 12px;
-        }
-
-        .card-icon {
-            font-size: 20px;
-            background: #f1f5f9;
-            width: 36px;
-            height: 36px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            border-radius: 10px;
-        }
-
-        /* Borders left custom dynamic accents */
-        .c1 { border-top: 4px solid #6366f1; }
-        .c2 { border-top: 4px solid #22c55e; }
-        .c3 { border-top: 4px solid #f59e0b; }
-        .c4 { border-top: 4px solid #ef4444; }
-        .c5 { border-top: 4px solid #3b82f6; }
-        .c6 { border-top: 4px solid #8b5cf6; }
-
-        /* CHARTS CONTAINER (DESIGN BARU) */
-        .chart-container {
-            display: grid;
-            grid-template-columns: 2fr 1fr;
-            gap: 24px;
-            margin-bottom: 32px;
-        }
-
-        @media (max-width: 900px) {
-            .chart-container { grid-template-columns: 1fr; }
-        }
-
-        .chart-box {
-            background: white;
-            padding: 24px;
-            border-radius: 16px;
-            border: 1px solid #e2e8f0;
-            box-shadow: 0 4px 18px rgba(15, 23, 42, 0.04);
-        }
-
-        /* SEARCH BAR (DESIGN BARU) */
-        .search-box {
-            background: white;
-            padding: 16px;
-            border-radius: 16px;
-            margin-bottom: 24px;
-            display: flex;
-            gap: 12px;
-            border: 1px solid #e2e8f0;
-            box-shadow: 0 4px 18px rgba(15, 23, 42, 0.04);
-        }
-
-        .search-box input {
-            flex: 1;
-            padding: 12px 16px;
-            border-radius: 10px;
-            border: 1px solid #cbd5e1;
-            font-size: 14px;
-            outline: none;
-            transition: border-color 0.2s;
-        }
-
-        .search-box input:focus {
-            border-color: #2563eb;
-        }
-
-        .search-box button {
-            background: #1e3a8a;
-            color: white;
-            border: none;
-            padding: 0 24px;
-            border-radius: 10px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: background 0.2s;
-        }
-
-        .search-box button:hover {
-            background: #1d4ed8;
-        }
-
-        /* 🔒 JADUAL SENARAI PROGRAM (KEKALKAN DESIGN ASAL KAU SEBIJI) */
-        .table-box {
-            margin-top: 20px;
-            background: white;
-            border-radius: 12px;
-            padding: 20px;
-            box-shadow: 0 4px 18px rgba(15, 23, 42, 0.04);
-        }
-
-        table {
-            width: 100%;
-            border-collapse: collapse;
-        }
-
-        th {
-            text-align: left;
-            padding: 12px;
-            background: #f9fafb;
-            color: #6b7280;
-        }
-
-        td {
-            padding: 12px;
-            border-top: 1px solid #eee;
-        }
-
-        tr:hover {
-            background: #f9fafb;
-        }
-
-        /* BUTANG AKSI PETAK ASAL */
-        .btn {
-            padding: 6px 10px;
-            border-radius: 6px;
-            text-decoration: none;
-            font-size: 12px;
-            display: inline-block;
-        }
-
-        .edit { background: #3b82f6; color: white; }
-        .delete { background: #ef4444; color: white; }
+        .btn { padding: 6px 12px; border-radius: 8px; text-decoration: none; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; }
+        .edit { background: #eff6ff; color: #2563eb; }
+        .delete { background: #fee2e2; color: #ef4444; margin-left: 4px; }
+        .view-btn { background: #ecfdf5; color: #10b981; }
     </style>
 </head>
-
 <body>
 
-<!-- NAVBAR -->
 <div class="navbar">
-    <div class="brand">🎓 UniHub</div>
-
+    <a href="dashboard.php?view=semua" class="brand"><i class='bx bxs-graduation'></i> UniHub</a>
     <div class="nav-right">
-        <!-- Notification Trigger -->
+        <a href="dashboard.php?view=semua" class="nav-link <?php echo ($view=='semua')?'active':''; ?>">Laman Utama</a>
+        <a href="dashboard.php?view=draft" class="nav-link <?php echo ($view=='draft')?'active':''; ?>">📂 Draf</a>
+        <a href="dashboard.php?view=berjaya" class="nav-link <?php echo ($view=='berjaya')?'active':''; ?>">🏆 Program Berjaya</a>
+        
         <div class="icon" onclick="toggleNotif()">
-            🔔
-            <?php if($countNotif > 0){ ?>
-                <span class="notif-badge"><?php echo $countNotif; ?></span>
-            <?php } ?>
+            <i class='bx bxs-bell'></i>
+            <?php if($countNotif > 0){ ?><span class="notif-badge"><?php echo $countNotif; ?></span><?php } ?>
         </div>
 
-        <!-- Notification Box -->
         <div class="notif-box" id="notifBox">
-            <div class="notif-header">Notifications</div>
-
+            <div class="notif-header" style="display: flex; justify-content: space-between; align-items: center;">
+                <span>Notifikasi</span>
+                <?php if($countNotif > 0 || ($notifData && $notifData->num_rows > 0)){ ?>
+                    <a href="clear_notif.php" style="font-size: 11px; color: #ef4444; text-decoration: none; font-weight: 600;">🗑️ Buang Semua</a>
+                <?php } ?>
+            </div>
+            
             <?php if($notifData && $notifData->num_rows > 0){ 
-                while($n = $notifData->fetch_assoc()){ ?>
-                
-                <a href="read_notif.php?id=<?php echo $n['IDNotifikasi']; ?>" class="notif-item-link">
-                    <div class="notif-item" style="<?php echo ($n['StatusBaca']=='Belum Baca') ? 'background:#eef2ff; font-weight:bold; color:#1e3a8a;' : ''; ?>">
-                        📢 <?php echo $n['Mesej']; ?>
-                    </div>
-                </a>
-
+                while($n = $notifData->fetch_assoc()){ 
+                    if($n['StatusPapar'] == 'Sorok') continue; 
+                    ?>
+                    <a href="read_notif.php?id=<?php echo $n['IDNotifikasi']; ?>" class="notif-item-link">
+                        <div class="notif-item" style="<?php echo ($n['StatusBaca']=='Belum Baca') ? 'background:#eef2ff; font-weight:bold; color:#1e3a8a;' : ''; ?>">
+                            📢 <?php echo $n['Mesej']; ?>
+                        </div>
+                    </a>
             <?php }} else { ?>
                 <div class="notif-item">Tiada notifikasi</div>
             <?php } ?>
         </div>
 
-        <div class="user-box">
-            👤 <?php echo $_SESSION['nama']; ?>
-        </div>
+        <div class="user-box"><i class='bx bx-user'></i> <?php echo $_SESSION['nama']; ?></div>
+        <a href="../logout.php" class="logout-btn">Log Keluar</a>
+    </div>
+</div>
 
-        <a href="../logout.php" class="logout-btn">Logout</a>
+<div class="hero-banner">
+    <div>
+        <h2><i class='bx bx-bar-chart-square'></i> Papan Analitik</h2>
+        <p>Selamat kembali, <?php echo $_SESSION['nama']; ?> - Maklumat dan statistik masa nyata</p>
+    </div>
+    <div class="action-group">
+        <a href="create_program.php" class="btn-create"><i class='bx bx-plus-circle'></i> Cipta Program</a>
+        <a href="report.php" target="_blank" class="btn-export"><i class='bx bx-file'></i> Eksport Laporan</a>
     </div>
 </div>
 
 <div class="container">
 
-    <!-- HEADER ACTION SECTION -->
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:28px;">
-        <h2>📊 Dashboard Penganjur</h2>
-
-        <div class="action-group">
-            <a href="create_program.php" class="btn-create">
-                ➕ Cipta Program
-            </a>
-
-            <button onclick="window.open('report.php','_blank')" class="btn-export">
-                📤 Export Report
-            </button>
-        </div>
-    </div>
-
-    <!-- ANALYTICS CARDS (DESIGN BARU) -->
-    <div class="analytics">
-
-        <div class="card-box c1">
-            <div class="card-title">Total Program <span class="card-icon">📌</span></div>
-            <div class="card-value"><?php echo $totalProgram; ?></div>
-        </div>
-
-        <div class="card-box c2">
-            <div class="card-title">Approved <span class="card-icon">✅</span></div>
-            <div class="card-value"><?php echo $activeProgram; ?></div>
-        </div>
-
-        <div class="card-box c3">
-            <div class="card-title">Pending <span class="card-icon">⏳</span></div>
-            <div class="card-value"><?php echo $pendingProgram; ?></div>
-        </div>
-
-        <div class="card-box c4">
-            <div class="card-title">Rejected <span class="card-icon">❌</span></div>
-            <div class="card-value"><?php echo $rejectedProgram; ?></div>
-        </div>
-
-        <div class="card-box c5">
-            <div class="card-title">Total Clicks <span class="card-icon">👀</span></div>
-            <div class="card-value"><?php echo $clicks; ?></div>
-        </div>
-
-        <div class="card-box c6">
-            <div class="card-title">Approval Rate <span class="card-icon">📈</span></div>
-            <div class="card-value"><?php echo $approvalRate; ?>%</div>
+    <?php if ($view == 'semua') { ?>
+        <div class="analytics">
+            <div class="card-box c1">
+                <div>
+                    <div class="card-icon"><i class='bx bx-list-ul'></i></div>
+                    <div class="card-title">Jumlah Program</div>
+                </div>
+                <div class="card-value"><?php echo $totalProgram; ?></div>
+            </div>
+            <div class="card-box c3">
+                <div>
+                    <div class="card-icon"><i class='bx bx-check-circle'></i></div>
+                    <div class="card-title">Diterima</div>
+                </div>
+                <div class="card-value"><?php echo $activeProgram; ?></div>
+            </div>
+            <div class="card-box c2">
+                <div>
+                    <div class="card-icon"><i class='bx bx-time-five'></i></div>
+                    <div class="card-title">Belum Selesai</div>
+                </div>
+                <div class="card-value"><?php echo $pendingProgram; ?></div>
+            </div>
+            <div class="card-box c4">
+                <div>
+                    <div class="card-icon"><i class='bx bx-x-circle'></i></div>
+                    <div class="card-title">Ditolak</div>
+                </div>
+                <div class="card-value"><?php echo $rejectedProgram; ?></div>
+            </div>
+            <div class="card-box c6">
+                <div>
+                    <div class="card-icon"><i class='bx bx-group'></i></div>
+                    <div class="card-title">Pendaftaran Pelajar</div>
+                </div>
+                <div class="card-value"><?php echo $totalPendaftaran; ?></div>
+            </div>
+            <div class="card-box c7">
+                <div>
+                    <div class="card-icon"><i class='bx bx-trending-up'></i></div>
+                    <div class="card-title">Kadar Kelulusan</div>
+                </div>
+                <div class="card-value"><?php echo $approvalRate; ?>%</div>
+            </div>
         </div>
 
-    </div>
-
-    <!-- CHART GRAPH SYSTEMS -->
-    <div class="chart-container">
-        <div class="chart-box">
-            <canvas id="lineChart" style="max-height: 320px;"></canvas>
+        <div class="chart-container">
+            <div class="chart-box">
+                <h3><i class='bx bx-trending-up'></i> Trend Tempahan</h3>
+                <div style="height: 280px;"><canvas id="lineChart"></canvas></div>
+            </div>
+            <div class="chart-box">
+                <h3><i class='bx bx-doughnut-chart'></i> Agihan Status</h3>
+                <div style="height: 280px;"><canvas id="pieChart"></canvas></div>
+            </div>
         </div>
 
-        <div class="chart-box">
-            <canvas id="pieChart" style="max-height: 320px;"></canvas>
-        </div>
-    </div>
-
-    <!-- SEARCH FILTER BAR -->
-    <form method="GET" class="search-box">
-        <input type="text" name="search" placeholder="Cari tajuk program atau acara di sini..." value="<?php echo $search; ?>">
-        <button type="submit">Search</button>
-    </form>
-
-    <!-- 🔒 JADUAL SENARAI PROGRAM (SEBIJI VERSI ASAL KAU) -->
-    <div class="table-box">
-        <h3>Senarai Program</h3>
-
-        <table>
-            <tr>
-                <th>Program</th>
-                <th>Kategori</th>
-                <th>Tarikh</th>
-                <th>Lokasi</th>
-                <th>Status</th>
-                <th>Tindakan</th>
-            </tr>
-
-            <?php while($row = $program->fetch_assoc()) { ?>
-            <tr>
-                <td><?php echo $row['NamaProgram']; ?></td>
-                <td><?php echo $row['NamaKategori'] ?? 'Tiada'; ?></td>
-                <td><?php echo $row['TarikhProgram']; ?></td>
-                <td><?php echo $row['Lokasi']; ?></td>
-                <td>
+        <div class="rating-analytics-section" style="display: grid; grid-template-columns: 2fr 1.2fr; gap: 20px; margin-bottom: 24px;">
+            <div class="chart-box">
+                <h3><i class='bx bx-bar-chart-alt-2'></i> Purata Penilaian Mengikut Program</h3>
+                <div style="height: 280px; position: relative;">
+                    <canvas id="ratingChart"></canvas>
+                </div>
+            </div>
+            <div class="chart-box" style="display: flex; flex-direction: column;">
+                <h3><i class='bx bx-trophy'></i> Kedudukan Program Terbaik</h3>
+                <div style="flex: 1; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; max-height: 280px;">
                     <?php
-                    if($row['StatusProgram']=="Menunggu"){
-                        echo "<span style='color:orange;'>Menunggu</span>";
-                    } elseif($row['StatusProgram']=="Aktif"){
-                        echo "<span style='color:green;'>Aktif</span>";
+                    $topRated = [];
+                    for($i = 0; $i < count($progNames); $i++) {
+                        $topRated[] = [
+                            'name' => $progNames[$i],
+                            'rating' => $progRatings[$i]
+                        ];
+                    }
+                    usort($topRated, function($a, $b) {
+                        return $b['rating'] <=> $a['rating'];
+                    });
+
+                    if (count($topRated) > 0) {
+                        $rank = 1;
+                        foreach(array_slice($topRated, 0, 5) as $tr) {
+                            $badgeColor = ($rank == 1) ? '#f59e0b' : (($rank == 2) ? '#94a3b8' : (($rank == 3) ? '#b45309' : '#64748b'));
+                            echo "<div style='display:flex; justify-content:space-between; align-items:center; padding:10px; border-radius:8px; background:#f8fafc; border:1px solid #e2e8f0;'>";
+                            echo "  <div style='display:flex; align-items:center; gap:8px; min-width: 0; flex: 1;'>";
+                            echo "      <span style='background:".$badgeColor."; color:white; width:20px; height:20px; display:flex; align-items:center; justify-content:center; border-radius:50%; font-size:10px; font-weight:bold; flex-shrink:0;'>".$rank."</span>";
+                            echo "      <strong style='font-size:12px; color:#333; text-overflow:ellipsis; overflow:hidden; white-space:nowrap;'>".htmlspecialchars($tr['name'])."</strong>";
+                            echo "  </div>";
+                            echo "  <span style='font-size:12px; font-weight:700; color:#0066cc; flex-shrink:0;'>".$tr['rating']." / 5</span>";
+                            echo "</div>";
+                            $rank++;
+                        }
                     } else {
-                        echo "<span style='color:red;'>Ditolak</span>";
+                        echo "<div style='text-align:center; color:#94a3b8; padding:20px; font-size:12px; margin:auto 0;'>Tiada data penilaian program</div>";
                     }
                     ?>
-                </td>
-                <td>
-                    <a href="edit_program.php?id=<?php echo $row['IDProgram']; ?>" class="btn edit">Edit</a>
-                    <a href="delete_program.php?id=<?php echo $row['IDProgram']; ?>" class="btn delete"
-                       onclick="return confirm('Delete this program?')">Delete</a>
-                </td>
-            </tr>
-            <?php } ?>
+                </div>
+            </div>
+        </div>
+    <?php } ?>
+
+    <form method="GET" class="search-box">
+        <input type="hidden" name="view" value="<?php echo $view; ?>">
+        <input type="text" name="search" placeholder="Cari tajuk program atau acara di sini..." value="<?php echo $search; ?>">
+        <button type="submit">Cari</button>
+    </form>
+
+    <div class="table-box">
+        <h3 style="color:#333;">
+            <?php 
+                if($view == 'draft') echo "📂 Senarai Draf Program";
+                elseif($view == 'berjaya') echo "🏆 Senarai Program Berjaya";
+                else echo "📋 Senarai Program Keseluruhan";
+            ?>
+        </h3>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Program</th>
+                    <th>Kategori</th>
+                    <th>Tarikh</th>
+                    <th>Lokasi</th>
+                    <th>Status</th>
+                    <th>Tindakan</th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php if($program && $program->num_rows > 0) {
+                    while($row = $program->fetch_assoc()) { ?>
+                    <tr>
+                        <td><strong><?php echo $row['NamaProgram']; ?></strong></td>
+                        <td><span style="background:#f1f5f9; padding:4px 8px; border-radius:4px; font-size:12px; color:#475569;"><?php echo $row['NamaKategori'] ?? 'Tiada'; ?></span></td>
+                        <td><?php echo $row['TarikhProgram']; ?></td>
+                        <td><?php echo $row['Lokasi']; ?></td>
+                        <td>
+                            <?php
+                            if($row['StatusProgram']=="Menunggu") echo "<span class='status-badge status-menunggu'>Menunggu</span>";
+                            elseif($row['StatusProgram']=="Aktif") echo "<span class='status-badge status-aktif'>Aktif</span>";
+                            elseif($row['StatusProgram']=="Draft") echo "<span class='status-badge status-draft'>Draf</span>";
+                            else echo "<span class='status-badge status-ditolak'>Ditolak</span>";
+                            ?>
+                        </td>
+                        <td>
+                            <?php if($view == 'berjaya') { ?>
+                                <a href="view_feedback.php?id=<?php echo $row['IDProgram']; ?>" class="btn view-btn"><i class='bx bx-message-square-detail'></i> Maklum Balas</a>
+                            <?php } else { ?>
+                                <a href="edit_program.php?id=<?php echo $row['IDProgram']; ?>" class="btn edit"><i class='bx bx-edit-alt'></i> Edit</a>
+                            <?php } ?>
+                            <a href="delete_program.php?id=<?php echo $row['IDProgram']; ?>" class="btn delete" onclick="return confirm('Buang program ini?')"><i class='bx bx-trash'></i> Buang</a>
+                        </td>
+                    </tr>
+                    <?php } 
+                } else { ?>
+                    <tr><td colspan="6" style="text-align:center; color:#64748b; padding: 20px 0;">Tiada rekod program dijumpai.</td></tr>
+                <?php } ?>
+            </tbody>
         </table>
     </div>
+
 </div>
 
 <script>
+/* CARTA UTAMAKAN FONT STANDARD ACARA */
+Chart.defaults.font.family = "'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif";
+
 function toggleNotif(){
     let box = document.getElementById("notifBox");
     box.style.display = (box.style.display==="block") ? "none" : "block";
 }
-
 document.addEventListener("click", function(e){
-    if(!e.target.closest(".icon")){
-        document.getElementById("notifBox").style.display="none";
-    }
+    if(!e.target.closest(".icon")){ document.getElementById("notifBox").style.display="none"; }
 });
 
-// Chart.js - Line Graph Configuration
+<?php if ($view == 'semua') { ?>
+// Line Chart (Trend Tempahan)
 new Chart(document.getElementById('lineChart'), {
     type: 'line',
     data: {
         labels: <?php echo json_encode($bulan); ?>,
-        datasets: [{
-            label: 'Trend Program Ciptaan',
-            data: <?php echo json_encode($totalTrend); ?>,
-            borderColor: '#4f46e5',
-            backgroundColor: 'rgba(79, 70, 229, 0.1)',
-            tension: 0.3,
-            fill: true
+        datasets: [{ 
+            label: 'Jumlah Keseluruhan', 
+            data: <?php echo json_encode($totalTrend); ?>, 
+            borderColor: '#2563eb', 
+            backgroundColor: 'rgba(37, 99, 235, 0.1)', 
+            tension: 0.4, 
+            fill: true, 
+            borderWidth: 3,
+            pointBackgroundColor: '#2563eb'
         }]
     },
-    options: {
-        responsive: true,
-        maintainAspectRatio: false
+    options: { 
+        responsive: true, 
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: { x: { grid: { display: false } }, y: { grid: { color: '#f1f5f9' } } }
     }
 });
 
-// Chart.js - Pie Graph Configuration
+// Doughnut Chart (Agihan Status)
 new Chart(document.getElementById('pieChart'), {
-    type: 'pie',
+    type: 'doughnut',
     data: {
         labels: <?php echo json_encode($statusLabel); ?>,
+        datasets: [{ 
+            data: <?php echo json_encode($statusData); ?>, 
+            backgroundColor: ['#eab308', '#10b981', '#ef4444', '#3b82f6'],
+            borderWidth: 2,
+            borderColor: '#ffffff'
+        }]
+    },
+    options: { 
+        responsive: true, 
+        maintainAspectRatio: false, 
+        plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, padding: 15 } } },
+        cutout: '70%'
+    }
+});
+
+// Bar Chart (Purata Penilaian)
+new Chart(document.getElementById('ratingChart'), {
+    type: 'bar',
+    data: {
+        labels: <?php echo json_encode($progNames); ?>,
         datasets: [{
-            data: <?php echo json_encode($statusData); ?>,
-            backgroundColor: ['#f59e0b', '#22c55e', '#ef4444', '#6366f1']
+            data: <?php echo json_encode($progRatings); ?>,
+            backgroundColor: '#3b82f6',
+            borderRadius: 6,
+            maxBarThickness: 30
         }]
     },
     options: {
         responsive: true,
-        maintainAspectRatio: false
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+            x: { grid: { display: false } },
+            y: { min: 0, max: 5, ticks: { stepSize: 1 }, grid: { color: '#f1f5f9' } }
+        }
     }
 });
+<?php } ?>
 </script>
-
 </body>
 </html>

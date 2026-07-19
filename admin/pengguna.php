@@ -12,150 +12,176 @@ $data = $conn->query("SELECT * FROM pengguna ORDER BY IDPengguna DESC");
 ?>
 
 <!DOCTYPE html>
-<html>
+<html lang="ms">
 <head>
-<title>Urus Pengguna</title>
+<meta charset="UTF-8">
+<title>Urus Pengguna | UniHub</title>
 
 <style>
-*{
-    margin:0;
-    padding:0;
-    box-sizing:border-box;
-    font-family:'Segoe UI', sans-serif;
+/* KEKALKAN SEGOE UI UNTUK SEMUA TEKS AM */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
 }
 
-body{
-    display:flex;
-    background:#f8fafc;
+body {
+    display: flex;
+    background: #f4f6f9;
+    color: #333333;
 }
 
-/* SIDEBAR (SAME AS KATEGORI / PROGRAM) */
-.sidebar{
-    width:250px;
-    height:100vh;
-    background:linear-gradient(180deg,#0f172a,#1e293b);
-    color:white;
-    padding:25px;
-    position:fixed;
+/* SIDEBAR REKAAN PREMIUM */
+.sidebar {
+    width: 260px;
+    height: 100vh;
+    background: #10224d;
+    color: white;
+    padding: 30px 20px;
+    position: fixed;
+    box-shadow: 4px 0 10px rgba(0,0,0,0.05);
 }
 
-.logo{
-    font-size:24px;
-    font-weight:bold;
-    margin-bottom:40px;
+/* TUKAR LOGO TEPI SAHAJA KEPADA TIMES NEW ROMAN */
+.logo {
+    font-family: 'Times New Roman', Times, serif !important;
+    font-size: 26px;
+    font-weight: bold;
+    margin-bottom: 40px;
+    letter-spacing: 0.5px;
 }
 
-.menu a{
-    display:block;
-    padding:14px 18px;
-    color:#cbd5e1;
-    text-decoration:none;
-    border-radius:12px;
-    margin-bottom:12px;
-    transition:0.3s;
+.menu a {
+    display: block;
+    padding: 12px 18px;
+    color: #cbd5e1;
+    text-decoration: none;
+    border-radius: 8px;
+    margin-bottom: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    transition: all 0.2s;
 }
 
 .menu a:hover,
-.menu a.active{
-    background:#6366f1;
-    color:white;
+.menu a.active {
+    background: #ffffff;
+    color: #10224d;
 }
 
-.logout{
-    position:absolute;
-    bottom:30px;
-    width:80%;
-    background:#ef4444;
-    text-align:center;
-    padding:12px;
-    border-radius:12px;
-    color:white;
-    text-decoration:none;
+.logout {
+    position: absolute;
+    bottom: 30px;
+    left: 20px;
+    width: calc(100% - 40px);
+    background: #ef4444;
+    text-align: center;
+    padding: 12px;
+    border-radius: 8px;
+    color: white;
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: bold;
+    transition: background 0.2s;
+}
+.logout:hover { background: #dc2626; }
+
+/* MAIN AREA */
+.main {
+    margin-left: 260px;
+    width: calc(100% - 260px);
+    padding: 40px;
 }
 
-/* MAIN */
-.main{
-    margin-left:250px;
-    width:calc(100% - 250px);
-    padding:40px;
+/* TUKAR TAJUK ATAS SAHAJA KEPADA TIMES NEW ROMAN */
+.header {
+    margin-bottom: 35px;
 }
 
-/* HEADER */
-.header{
-    margin-bottom:25px;
+.header h2 {
+    color: #10224d;
+    font-family: 'Times New Roman', Times, serif !important;
+    font-size: 32px;
+    font-weight: 700;
 }
 
-.header h2{
-    font-size:30px;
-    color:#1e293b;
+.header p {
+    color: #64748b;
+    font-size: 14px;
+    margin-top: 4px;
 }
 
-.header p{
-    color:#64748b;
-    margin-top:6px;
+/* TABLE CONTAINER BOX */
+.table-box {
+    background: white;
+    border-radius: 12px;
+    padding: 30px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.03);
+    border: 1px solid #e2e8f0;
 }
 
-/* TABLE BOX */
-.table-box{
-    background:white;
-    border-radius:18px;
-    padding:20px;
-    box-shadow:0 8px 20px rgba(0,0,0,0.05);
+/* TABLE STYLE */
+table {
+    width: 100%;
+    border-collapse: collapse;
 }
 
-/* TABLE */
-table{
-    width:100%;
-    border-collapse:collapse;
+th {
+    text-align: left;
+    padding: 14px;
+    background: #f8fafc;
+    color: #475569;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    border-bottom: 1px solid #e2e8f0;
 }
 
-th{
-    text-align:left;
-    padding:14px;
-    background:#f1f5f9;
-    color:#64748b;
-    font-size:14px;
+td {
+    padding: 14px;
+    border-bottom: 1px solid #f1f5f9;
+    font-size: 14px;
+    color: #333333;
 }
 
-td{
-    padding:14px;
-    border-top:1px solid #e2e8f0;
-    color:#0f172a;
+tr:hover {
+    background: #f8fafc;
 }
 
-tr:hover{
-    background:#f8fafc;
+/* BADGES PERANAN */
+.role {
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    display: inline-block;
 }
 
-/* BUTTONS */
-.btn{
-    padding:8px 12px;
-    border-radius:10px;
-    text-decoration:none;
-    font-size:13px;
-    font-weight:600;
+.role.admin { background: #fee2e2; color: #ef4444; }
+.role.penganjur { background: #e0f2fe; color: #0284c7; }
+.role.pelajar { background: #dcfce7; color: #16a34a; }
+
+/* BUTTONS STYLE */
+.btn {
+    padding: 8px 14px;
+    border-radius: 6px;
+    text-decoration: none;
+    font-size: 12px;
+    font-weight: 700;
+    display: inline-block;
+    margin-right: 4px;
+    transition: opacity 0.2s;
 }
 
-.view{
-    background:#3b82f6;
-    color:white;
-}
-
-.delete{
-    background:#ef4444;
-    color:white;
-}
-
-.view:hover,
-.delete:hover{
-    opacity:0.85;
-}
+.view { background: #3b82f6; color: white; }
+.delete { background: #ef4444; color: white; }
+.btn:hover { opacity: 0.85; }
 </style>
 </head>
 
 <body>
 
-<!-- SIDEBAR -->
 <div class="sidebar">
     <div class="logo">🎓 UniHub</div>
 
@@ -168,7 +194,6 @@ tr:hover{
     <a href="../logout.php" class="logout">Log Keluar</a>
 </div>
 
-<!-- MAIN -->
 <div class="main">
 
     <div class="header">
@@ -178,51 +203,44 @@ tr:hover{
 
     <div class="table-box">
         <table>
-            <tr>
-                <th>ID</th>
-                <th>Nama</th>
-                <th>Email</th>
-                <th>Peranan</th>
-                <th>Tindakan</th>
-            </tr>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Nama</th>
+                    <th>Email</th>
+                    <th>Peranan</th>
+                    <th>Tindakan</th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php while($row = $data->fetch_assoc()) { ?>
+                <tr>
+                    <td><strong>#<?php echo htmlspecialchars($row['IDPengguna']); ?></strong></td>
+                    <td><?php echo htmlspecialchars($row['nama']); ?></td>
+                    <td><?php echo htmlspecialchars($row['emel']); ?></td>
 
-            <?php while($row = $data->fetch_assoc()) { ?>
-            <tr>
-                <td><?php echo $row['IDPengguna']; ?></td>
-                <td><?php echo $row['nama']; ?></td>
-                <td><?php echo $row['emel']; ?></td>
+                    <td>
+                        <?php
+                        if($row['peranan'] == "Admin"){
+                            echo "<span class='role admin'>Admin</span>";
+                        } elseif($row['peranan'] == "Penganjur"){
+                            echo "<span class='role penganjur'>Penganjur</span>";
+                        } else {
+                            echo "<span class='role pelajar'>Pelajar</span>";
+                        }
+                        ?>
+                    </td>
 
-                <td>
-                    <?php
-                    if($row['peranan']=="Admin"){
-                        echo "<span class='role admin'>Admin</span>";
-                    } elseif($row['peranan']=="Penganjur"){
-                        echo "<span class='role penganjur'>Penganjur</span>";
-                    } else {
-                        echo "<span class='role pelajar'>Pelajar</span>";
-                    }
-                    ?>
-                </td>
-
-                <td>
-                     <!-- VIEW BUTTON -->
-                    <a class="btn view"
-                       href="view_user.php?id=<?php echo $row['IDPengguna']; ?>">
-                       View
-                    </a>
-
-                    <!-- DELETE BUTTON -->
-                    <a class="btn delete"
-                       href="delete_pengguna.php?id=<?php echo $row['IDPengguna']; ?>"
-                       onclick="return confirm('Padam pengguna ini?')">
-                       Delete
-                    </a>
-                </td>
-            </tr>
-            <?php } ?>
-
+                    <td>
+                        <a class="btn view" href="view_user.php?id=<?php echo $row['IDPengguna']; ?>">Lihat</a>
+                        <a class="btn delete" 
+                           href="delete_pengguna.php?id=<?php echo $row['IDPengguna']; ?>"
+                           onclick="return confirm('Padam pengguna ini?')">Buang</a>
+                    </td>
+                </tr>
+                <?php } ?>
+            </tbody>
         </table>
-
     </div>
 
 </div>
