@@ -22,18 +22,45 @@ $registerCount = $conn->query("
     WHERE d.IDPengguna='{$_SESSION['IDPengguna']}'
 ")->fetch_assoc()['total'];
 
-// Dapatkan IDKategori rawak sebagai "Simulasi Minat" student untuk demo rekomendasi
-$kategori_query = $conn->query("
-    SELECT IDKategori
-    FROM program
-    WHERE StatusProgram='Aktif'
-    AND TarikhProgram >= CURDATE()
-    ORDER BY RAND()
-    LIMIT 1
+// LOGIK REKOMENDASI PINTAR: Analisis minat berdasarkan pendaftaran & simpanan program pelajar ini
+$id_pelajar_curr = $_SESSION['IDPengguna'];
+$minat_query = $conn->query("
+    SELECT p.IDKategori, COUNT(*) as total
+    FROM (
+        SELECT IDProgram FROM pendaftaran WHERE IDPengguna = '$id_pelajar_curr'
+        UNION ALL
+        SELECT IDProgram FROM simpan_program WHERE IDPengguna = '$id_pelajar_curr'
+    ) act
+    JOIN program p ON act.IDProgram = p.IDProgram
+    WHERE p.IDKategori IS NOT NULL AND p.IDKategori != ''
+    GROUP BY p.IDKategori
+    ORDER BY total DESC
 ");
 
-$kategori_data = $kategori_query->fetch_assoc();
-$minat_pelajar = isset($kategori_data['IDKategori']) ? $kategori_data['IDKategori'] : '';
+$minat_categories = [];
+if ($minat_query && $minat_query->num_rows > 0) {
+    while($mk = $minat_query->fetch_assoc()) {
+        $minat_categories[] = $mk['IDKategori'];
+    }
+}
+
+// Jika pelajar belum mendaftar/menyimpan sebarang program, pilih kategori paling popular secara umum
+if (empty($minat_categories)) {
+    $pop_cat = $conn->query("
+        SELECT IDKategori, COUNT(*) as total
+        FROM pendaftaran d
+        JOIN program p ON d.IDProgram = p.IDProgram
+        WHERE p.IDKategori IS NOT NULL AND p.IDKategori != ''
+        GROUP BY p.IDKategori
+        ORDER BY total DESC
+        LIMIT 2
+    ");
+    if ($pop_cat && $pop_cat->num_rows > 0) {
+        while($mk = $pop_cat->fetch_assoc()) {
+            $minat_categories[] = $mk['IDKategori'];
+        }
+    }
+}
 
 // TUKAR DI SINI: Tarik 3 program terbaru untuk slider
 $latestProgram = $conn->query("
@@ -157,6 +184,20 @@ $total_notif = count($notifications);
             font-size: 24px;
             font-weight: 700;
             letter-spacing: 0.5px;
+        }
+
+        .role-badge {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-size: 13px;
+            font-weight: 600;
+            background: rgba(255, 255, 255, 0.15);
+            color: #fbbf24;
+            padding: 3px 10px;
+            border-radius: 20px;
+            border: 1px solid rgba(251, 191, 36, 0.4);
+            margin-left: 8px;
+            vertical-align: middle;
+            display: inline-block;
         }
 
         .nav-right {
@@ -770,6 +811,25 @@ $total_notif = count($notifications);
             border: 1px solid #e2e8f0;
         }
 
+        .chat-chip {
+            background: #eff6ff;
+            color: #1d4ed8;
+            border: 1px solid #bfdbfe;
+            padding: 4px 10px;
+            border-radius: 14px;
+            font-size: 11.5px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: inline-block;
+        }
+
+        .chat-chip:hover {
+            background: #1d4ed8;
+            color: #ffffff;
+            border-color: #1d4ed8;
+        }
+
         .user-message {
             background: #1e3a8a;
             color: white;
@@ -816,7 +876,7 @@ $total_notif = count($notifications);
 <body>
 
 <div class="navbar">
-    <div class="brand">🎓 UniHub</div>
+    <div class="brand">🎓 UniHub <span class="role-badge">Pelajar</span></div>
 
     <div class="nav-right">
         <div class="icon" onclick="toggleNotif()">
@@ -944,7 +1004,7 @@ $total_notif = count($notifications);
     ");
 
     while($row = $result->fetch_assoc()) {
-        $is_recommended = ($row['IDKategori'] == $minat_pelajar) ? 'yes' : 'no';
+        $is_recommended = (!empty($row['IDKategori']) && in_array($row['IDKategori'], $minat_categories)) ? 'yes' : 'no';
     ?>
     <div class="card" data-kategori="<?php echo $row['IDKategori']; ?>" data-recommended="<?php echo $is_recommended; ?>">
         <div class="img-wrapper">
@@ -952,6 +1012,11 @@ $total_notif = count($notifications);
             <div class="status-badge">
                 <span style="color:#22c55e; font-size:12px;">●</span> Aktif
             </div>
+            <?php if($is_recommended === 'yes') { ?>
+                <div class="rec-tag" style="display:none; position:absolute; top:14px; right:14px; background:#f59e0b; color:#ffffff; font-size:11px; font-weight:700; padding:4px 10px; border-radius:30px; align-items:center; gap:4px; box-shadow:0 2px 8px rgba(245,158,11,0.4); z-index:2;">
+                    ✨ Disyorkan
+                </div>
+            <?php } ?>
         </div>
 
         <div class="card-content">
@@ -985,14 +1050,24 @@ $total_notif = count($notifications);
 
 <div class="chat-container" id="chatBox">
     <div class="chat-header">
-        <span>🤖 Chatbot UniHub</span>
+        <span>🤖 Chatbot UniHub </span>
         <i class='bx bx-x' style='cursor:pointer; font-size:24px;' onclick="toggleBot()"></i>
     </div>
     <div class="chat-body" id="chatBody">
-        <div class="bot-message">Hi! Tanya saya tentang program 😊</div>
+        <div class="bot-message">
+            👋 <b>Hai!</b> Saya <b> Pembantu UniHub </b> 🤖<br>Sila pilih soalan atau taip apa-apa soalan di bawah:
+            <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px;">
+                <span class="chat-chip" onclick="sendQuickMessage('Program aktif')">📢 Program Aktif</span>
+                <span class="chat-chip" onclick="sendQuickMessage('Program hari ini')">📅 Hari Ini</span>
+                <span class="chat-chip" onclick="sendQuickMessage('Program minggu ini')">🗓️ Minggu Ini</span>
+                <span class="chat-chip" onclick="sendQuickMessage('Program popular')">🔥 Popular</span>
+                <span class="chat-chip" onclick="sendQuickMessage('Program saya')">✅ Program Saya</span>
+                <span class="chat-chip" onclick="sendQuickMessage('Panduan FAQ')">💡 Panduan</span>
+            </div>
+        </div>
     </div>
     <div class="chat-footer">
-        <input type="text" id="userMessage" placeholder="Taip soalan..." onkeydown="if(event.key === 'Enter') sendMessage()">
+        <input type="text" id="userMessage" placeholder="Taip soalan (contoh: sukan, tarikh, dll)..." onkeydown="if(event.key === 'Enter') sendMessage()">
         <button onclick="sendMessage()">Hantar</button>
     </div>
 </div>
@@ -1006,7 +1081,6 @@ const container = document.getElementById('carouselContainer');
 const dotsContainer = document.getElementById('carouselDots');
 
 if(totalSlides > 0) {
-    // Bina dot indicators secara dinamik mengikut jumlah program dipulangkan
     for (let i = 0; i < totalSlides; i++) {
         const dot = document.createElement('div');
         dot.classList.add('dot');
@@ -1040,12 +1114,10 @@ function goToSlide(index) {
 // Auto pusing setiap 5 saat
 let autoSlide = setInterval(() => moveSlide(1), 5000);
 
-// Reset timer auto pusing jika user ada tekan butang secara manual
 document.querySelector('.carousel-wrapper').addEventListener('mouseenter', () => clearInterval(autoSlide));
 document.querySelector('.carousel-wrapper').addEventListener('mouseleave', () => {
     autoSlide = setInterval(() => moveSlide(1), 5000);
 });
-
 
 let showOnlyRecommended = false;
 
@@ -1053,10 +1125,16 @@ function toggleRecommend() {
     let btn = document.getElementById('recommendBtn');
     showOnlyRecommended = !showOnlyRecommended;
     
+    let recBadgeElements = document.querySelectorAll('.rec-tag');
+    
     if(showOnlyRecommended) {
         btn.classList.add('active');
+        btn.innerHTML = "✨ Disyorkan Untuk Anda (Aktif)";
+        recBadgeElements.forEach(el => el.style.display = "flex");
     } else {
         btn.classList.remove('active');
+        btn.innerHTML = "✨ Disyorkan Untuk Anda";
+        recBadgeElements.forEach(el => el.style.display = "none");
     }
     filterPrograms();
 }
@@ -1065,6 +1143,7 @@ function filterPrograms() {
     let searchInput = document.getElementById('search').value.toLowerCase();
     let kategori = document.getElementById('kategoriFilter').value;
     let cards = document.querySelectorAll('.card');
+    let visibleCount = 0;
 
     cards.forEach(card => {
         let text = card.innerText.toLowerCase();
@@ -1077,10 +1156,27 @@ function filterPrograms() {
         
         if(matchesSearch && matchesRecommend && kategoriMatch) {
             card.style.display = "flex"; 
+            visibleCount++;
         } else {
             card.style.display = "none";
         }
     });
+
+    let noResultsEl = document.getElementById('noResultsMsg');
+    if (visibleCount === 0) {
+        if (!noResultsEl) {
+            noResultsEl = document.createElement('div');
+            noResultsEl.id = 'noResultsMsg';
+            noResultsEl.style.cssText = 'grid-column: 1/-1; text-align: center; color: #64748b; padding: 40px 20px; font-size: 14px; background: white; border-radius: 16px; border: 1px dashed #cbd5e1;';
+            document.getElementById('programList').appendChild(noResultsEl);
+        }
+        noResultsEl.style.display = 'block';
+        noResultsEl.innerHTML = showOnlyRecommended 
+            ? '✨ Tiada program disyorkan dijumpai buat masa ini berdasarkan kriteria carian anda.'
+            : '🔍 Tiada program dijumpai.';
+    } else if (noResultsEl) {
+        noResultsEl.style.display = 'none';
+    }
 }
 
 document.getElementById('search').addEventListener('keyup', filterPrograms);
@@ -1095,13 +1191,24 @@ function toggleBot(){
     box.style.display = (box.style.display === "block") ? "none" : "block";
 }
 
+function sendQuickMessage(text) {
+    document.getElementById("userMessage").value = text;
+    sendMessage();
+}
+
 function sendMessage(){
-    let msg = document.getElementById("userMessage").value;
+    let inputEl = document.getElementById("userMessage");
+    let msg = inputEl.value;
     if(msg.trim() === "") return;
 
-    document.getElementById("chatBody").innerHTML += "<div class='user-message'>" + msg + "</div>";
-    document.getElementById("userMessage").value = "";
-    document.getElementById("chatBody").scrollTop = document.getElementById("chatBody").scrollHeight;
+    let chatBody = document.getElementById("chatBody");
+    chatBody.innerHTML += "<div class='user-message'>" + htmlEscape(msg) + "</div>";
+    inputEl.value = "";
+    chatBody.scrollTop = chatBody.scrollHeight;
+
+    let loadingId = "loading_" + Date.now();
+    chatBody.innerHTML += "<div class='bot-message' id='" + loadingId + "'><i>🤖 Sedang menaip...</i></div>";
+    chatBody.scrollTop = chatBody.scrollHeight;
 
     fetch("chatbot_process.php", {
         method: "POST",
@@ -1110,9 +1217,21 @@ function sendMessage(){
     })
     .then(res => res.text())
     .then(data => {
-        document.getElementById("chatBody").innerHTML += "<div class='bot-message'>" + data + "</div>";
-        document.getElementById("chatBody").scrollTop = document.getElementById("chatBody").scrollHeight;
+        let loadingEl = document.getElementById(loadingId);
+        if (loadingEl) loadingEl.remove();
+
+        chatBody.innerHTML += "<div class='bot-message'>" + data + "</div>";
+        chatBody.scrollTop = chatBody.scrollHeight;
+    })
+    .catch(err => {
+        let loadingEl = document.getElementById(loadingId);
+        if (loadingEl) loadingEl.remove();
+        chatBody.innerHTML += "<div class='bot-message'>⚠️ Maaf, terdapat ralat rangkaian. Sila cuba lagi.</div>";
     });
+}
+
+function htmlEscape(str) {
+    return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 </script>
 

@@ -90,10 +90,46 @@ body {
 /* LOGO DI SINI SAHAJA MENGGUNAKAN TIMES NEW ROMAN */
 .logo {
     font-family: 'Times New Roman', Times, serif !important;
-    font-size: 26px;
+    font-size: 24px;
     font-weight: bold;
     margin-bottom: 40px;
     letter-spacing: 0.5px;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.role-badge {
+    font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif !important;
+    font-size: 11px;
+    font-weight: 600;
+    background: rgba(255, 255, 255, 0.15);
+    color: #fbbf24;
+    padding: 3px 8px;
+    border-radius: 12px;
+    border: 1px solid rgba(251, 191, 36, 0.4);
+    margin-left: 2px;
+}
+
+.user-box {
+    position: absolute;
+    bottom: 85px;
+    left: 20px;
+    width: calc(100% - 40px);
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .menu a {
@@ -265,7 +301,7 @@ body {
 <body>
 
 <div class="sidebar">
-    <div class="logo">🎓 UniHub</div>
+    <div class="logo">🎓 UniHub <span class="role-badge">Pentadbir</span></div>
 
     <div class="menu">
         <a href="dashboard.php">Urus Program</a>
@@ -273,6 +309,9 @@ body {
         <a href="kategori.php" class="active">Urus Kategori</a>
     </div>
 
+    <div class="user-box">
+        <span>👤</span> <?php echo htmlspecialchars($_SESSION['nama']); ?>
+    </div>
     <a href="../logout.php" class="logout">Log Keluar</a>
 </div>
 

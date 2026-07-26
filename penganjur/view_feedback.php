@@ -63,7 +63,10 @@ $feedbackQuery = $conn->query("
 <body>
 
 <div class="box">
-    <a href="dashboard.php?view=berjaya" class="btn-back">⬅ Kembali ke Dashboard</a>
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+        <a href="dashboard.php?view=berjaya" class="btn-back" style="margin-bottom:0;">⬅ Kembali ke Dashboard</a>
+        <a href="export_program_report.php?id=<?php echo $idProgram; ?>" target="_blank" style="display:inline-block; padding:10px 18px; background:#10b981; color:white; text-decoration:none; border-radius:8px; font-weight:600; font-size:13px; transition:background 0.2s;"><i class='bx bx-file'></i> Eksport Laporan (PDF/Cetak)</a>
+    </div>
     
     <h2>⭐ Rekod Maklum Balas Pelajar</h2>
     <p class="subtitle">Program: <strong><?php echo htmlspecialchars($programInfo['NamaProgram']); ?></strong></p>

@@ -23,13 +23,15 @@ $namaProgram = $data['NamaProgram'];
 $user = $data['IDPenganjur'];
 
 // MESSAGE (DETAIL)
-$msg = "✅ Program '$namaProgram' telah diluluskan oleh admin.";
+$namaProgramSafe = htmlspecialchars($namaProgram);
+$msg = "✅ Program '$namaProgram' telah DITERIMA & DILULUSKAN oleh PentadbirS.";
+$msgEscaped = mysqli_real_escape_string($conn, $msg);
 
 // INSERT NOTIFICATION
 $idNotif = uniqid("NTF");
 $conn->query("
     INSERT INTO notifikasi (IDNotifikasi, IDPengguna, Mesej, StatusBaca, TarikhHantar) 
-    VALUES ('$idNotif', '$user', '$msg', 'Belum Baca', NOW())
+    VALUES ('$idNotif', '$user', '$msgEscaped', 'Belum Baca', NOW())
 ");
 
 header("Location: dashboard.php");

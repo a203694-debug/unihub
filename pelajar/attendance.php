@@ -20,7 +20,11 @@ if(isset($_POST['submit'])){
         exit();
         }
     else{
-        $sebab = mysqli_real_escape_string($conn,$_POST['sebab']);
+        $sebab_select = isset($_POST['sebab']) ? trim($_POST['sebab']) : '';
+        $sebab_custom = isset($_POST['sebab_custom']) ? trim($_POST['sebab_custom']) : '';
+        
+        $sebab = ($sebab_select === 'Lain-lain') ? $sebab_custom : $sebab_select;
+        $sebab = mysqli_real_escape_string($conn, $sebab);
 
         $conn->query("
             UPDATE pendaftaran
@@ -52,7 +56,7 @@ if(isset($_POST['submit'])){
     }
 
     body {
-        background: #f8fafc; /* Kekal cerah sekata dengan UI yang lain */
+        background: #f8fafc;
         margin: 0;
         padding: 60px 20px;
         min-height: 100vh;
@@ -64,7 +68,7 @@ if(isset($_POST['submit'])){
 
     .box {
         width: 100%;
-        max-width: 520px; /* Saiz kotak lebih padat dan fokus */
+        max-width: 520px;
         background: #ffffff;
         padding: 40px;
         border-radius: 24px;
@@ -105,7 +109,6 @@ if(isset($_POST['submit'])){
         letter-spacing: 0.5px;
     }
 
-    /* CUSTOM STYLE UNTUK SELECT DROPDOWN */
     select {
         width: 100%;
         padding: 12px 16px;
@@ -117,20 +120,33 @@ if(isset($_POST['submit'])){
         font-weight: 500;
         outline: none;
         transition: all 0.2s ease;
-        appearance: none; /* Buang arrow asal browser */
+        appearance: none;
         background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23475569'%3E%3Cpath d='M7 10l5 5 5-5H7z'/%3E%3C/svg%3E");
         background-repeat: no-repeat;
         background-position: right 16px center;
         background-size: 18px;
     }
 
-    select:focus {
+    select:focus, textarea:focus {
         border-color: #1e3a8a;
         background-color: #ffffff;
         box-shadow: 0 0 0 4px rgba(30, 58, 138, 0.08);
     }
 
-    /* BUTTON STYLING */
+    textarea {
+        width: 100%;
+        height: 95px;
+        padding: 12px 16px;
+        border-radius: 12px;
+        border: 1px solid #cbd5e1;
+        background-color: #f8fafc;
+        color: #334155;
+        font-size: 14px;
+        outline: none;
+        resize: none;
+        transition: all 0.2s ease;
+    }
+
     button {
         margin-top: 10px;
         width: 100%;
@@ -159,7 +175,6 @@ if(isset($_POST['submit'])){
         transform: translateY(0);
     }
 
-    /* BOX MAKLUMAN RINGKAS */
     .info-note {
         background: #f0fdf4;
         border: 1px solid #bbf7d0;
@@ -204,13 +219,19 @@ if(isset($_POST['submit'])){
 
         <div id="reasonBox" class="form-group" style="display:none; margin-top:20px;">
             <label>Sebab Tidak Hadir</label>
-            <select name="sebab">
+            <select name="sebab" id="sebabSelect" onchange="toggleCustomReason(this.value)">
                 <option value="Menghadiri Kelas">Menghadiri Kelas</option>
                 <option value="Masalah Kesihatan">Masalah Kesihatan</option>
                 <option value="Masalah Pengangkutan">Masalah Pengangkutan</option>
                 <option value="Urusan Keluarga">Urusan Keluarga</option>
                 <option value="Sebab Peribadi">Sebab Peribadi</option>
+                <option value="Lain-lain">Lain-lain / Others (Sila Nyatakan...)</option>
             </select>
+        </div>
+
+        <div id="customReasonBox" class="form-group" style="display:none; margin-top:15px;">
+            <label for="sebab_custom">Nyatakan Sebab (Others)</label>
+            <textarea name="sebab_custom" id="sebab_custom" placeholder="Sila taip sebab anda di sini..."></textarea>
         </div>
 
         <button type="submit" name="submit">
@@ -224,11 +245,27 @@ if(isset($_POST['submit'])){
 function toggleReason(){
     let value = document.getElementById('hadirSelect').value;
     let reason = document.getElementById('reasonBox');
+    let sebabSelect = document.getElementById('sebabSelect');
 
-    if(value == "Tidak Hadir"){
+    if(value === "Tidak Hadir"){
         reason.style.display = "block";
+        toggleCustomReason(sebabSelect ? sebabSelect.value : '');
     } else {
         reason.style.display = "none";
+        document.getElementById('customReasonBox').style.display = "none";
+    }
+}
+
+function toggleCustomReason(val){
+    let customBox = document.getElementById('customReasonBox');
+    let customInput = document.getElementById('sebab_custom');
+    if(val === "Lain-lain"){
+        customBox.style.display = "block";
+        customInput.setAttribute('required', 'required');
+        customInput.focus();
+    } else {
+        customBox.style.display = "none";
+        customInput.removeAttribute('required');
     }
 }
 </script>

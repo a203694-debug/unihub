@@ -39,7 +39,7 @@ if(isset($_POST['submit'])){
     $namaProgram = $data['NamaProgram'];
 
     // MESSAGE
-    $msg = "❌ Program \"$namaProgram\" ditolak. Sebab: $sebab";
+    $msg = "❌ Program \"$namaProgram\" telah DITOLAK oleh Pentadbir. Sebab: $sebab";
     $msg = mysqli_real_escape_string($conn, $msg);
 
     $idNotif = uniqid("NTF");

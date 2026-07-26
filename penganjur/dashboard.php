@@ -175,6 +175,7 @@ $program = $conn->query($sql);
         /* Navbar gaya Biru Gelap mengikut imej rujukan */
         .navbar { background: linear-gradient(180deg, #10224d 0%, #0d1b3e 100%); padding: 14px 40px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.08); }
         .brand { font-size: 24px; font-weight: 700; color: #ffffff; text-decoration: none; display: flex; align-items: center; gap: 8px; }
+        .role-badge { font-family: 'Segoe UI', sans-serif !important; font-size: 13px; font-weight: 600; background: rgba(255, 255, 255, 0.15); color: #fbbf24; padding: 3px 10px; border-radius: 20px; border: 1px solid rgba(251, 191, 36, 0.4); margin-left: 4px; }
         .nav-right { display: flex; align-items: center; gap: 15px; position: relative; }
         
         .nav-link { color: rgba(255,255,255,0.7); text-decoration: none; font-size: 14px; font-weight: 600; padding: 6px 12px; border-bottom: 2px solid transparent; transition: all 0.2s; }
@@ -184,7 +185,7 @@ $program = $conn->query($sql);
         .icon { cursor: pointer; font-size: 20px; background: rgba(255,255,255,0.1); width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; border-radius: 50%; position: relative; color: #ffca28; }
         .notif-badge { position: absolute; top: -2px; right: -2px; background: #ef4444; color: white; font-size: 10px; font-weight: bold; padding: 2px 6px; border-radius: 8px; }
         
-        .user-box { font-size: 13px; font-weight: 600; color: #ffffff; background: rgba(255,255,255,0.08); padding: 6px 14px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.15); display: flex; align-items: center; gap: 6px; }
+        .user-box { font-size: 13.5px; font-weight: 700; color: #ffffff; background: rgba(255,255,255,0.15); padding: 7px 16px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.3); display: flex; align-items: center; gap: 6px; box-shadow: 0 2px 6px rgba(0,0,0,0.15); }
         .logout-btn { background: #ef4444; padding: 6px 14px; border-radius: 8px; color: #ffffff; text-decoration: none; font-size: 13px; font-weight: 600; transition: background 0.2s; }
         .logout-btn:hover { background: #dc2626; }
         
@@ -250,7 +251,7 @@ $program = $conn->query($sql);
 <body>
 
 <div class="navbar">
-    <a href="dashboard.php?view=semua" class="brand"><i class='bx bxs-graduation'></i> UniHub</a>
+    <a href="dashboard.php?view=semua" class="brand"><i class='bx bxs-graduation'></i> UniHub <span class="role-badge">Penganjur</span></a>
     <div class="nav-right">
         <a href="dashboard.php?view=semua" class="nav-link <?php echo ($view=='semua')?'active':''; ?>">Laman Utama</a>
         <a href="dashboard.php?view=draft" class="nav-link <?php echo ($view=='draft')?'active':''; ?>">📂 Draf</a>
